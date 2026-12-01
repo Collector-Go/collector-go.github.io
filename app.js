@@ -354,6 +354,7 @@ function supabaseApi() {
     eliminarGrupo: (gid) => sb.rpc('eliminar_grupo', { gid }).then(ok),
     // 1.9.8: premios, guardarropa y primeros pasos
     revisarPremios: () => sb.rpc('revisar_premios').then(ok),
+    registrarErrorPremios: (detalle) => sb.rpc('registrar_error_premios', { detalle }).then(ok),
     premiosVistos: (claves) => sb.rpc('premios_vistos', { claves }).then(ok),
     misPremios: () => sb.from('premios_ganados').select('premio, ambito, ganado_at').order('ganado_at').then(ok),
     adorno: (usr) => sb.rpc('adorno', { usr, p_amb: null }).then(ok),
@@ -506,7 +507,7 @@ let api = null;
 const S = {
   user: null, me: null, cats: [], groups: [], following: new Set(), tab: 'map', stats: null,
   filtro: { modo: 'todos', id: null }, muro: { modo: 'todos', id: null },
-  cache: new Map(), feed: [], feedFin: false, coleccionCat: null, grupo: null, colAbierta: false,
+  cache: new Map(), feed: [], feedFin: false, coleccionCat: null, grupo: null, colAbierta: false, miembrosAbiertos: new Set(),
   map: null, capa: null, yo: null, mini: null, arrancando: false,
   mutes: [], avisos: [], avisosVistos: new Set(), avisosListo: false,
   colaPremios: [], top: null, sigoCols: [], retos: null
@@ -954,7 +955,8 @@ const ARTE = {
   conejo: `<path d="M22 30 Q22 9 50 9 Q78 9 78 30 Q64 25 50 25 Q36 25 22 30Z" fill="#FBF6EC" stroke="#2E2A26" stroke-width="3" stroke-linejoin="round"/>
      <path d="M36 14 Q24 -16 33 -24 Q44 -18 44 12Z" fill="#FBF6EC" stroke="#2E2A26" stroke-width="3" stroke-linejoin="round"/><path d="M38 6 Q32 -12 35 -17 Q40 -12 40 6Z" fill="#E3A9BE"/>
      <path d="M64 14 Q76 -16 67 -24 Q56 -18 56 12Z" fill="#FBF6EC" stroke="#2E2A26" stroke-width="3" stroke-linejoin="round"/><path d="M62 6 Q68 -12 65 -17 Q60 -12 60 6Z" fill="#E3A9BE"/>`,
-  angel: `<path d="M42 42 Q24 18 2 14 Q-6 22 0 30 Q-8 34 -2 42 Q-8 48 2 54 Q0 62 12 62 Q26 62 42 58Z" fill="#FBF6EC" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><path d="M6 30 Q22 30 36 44 M4 42 Q20 42 36 50 M10 54 Q24 54 38 56" fill="none" stroke="#2E2A26" stroke-width="1.8"/><g transform="translate(100 0) scale(-1 1)"><path d="M42 42 Q24 18 2 14 Q-6 22 0 30 Q-8 34 -2 42 Q-8 48 2 54 Q0 62 12 62 Q26 62 42 58Z" fill="#FBF6EC" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><path d="M6 30 Q22 30 36 44 M4 42 Q20 42 36 50 M10 54 Q24 54 38 56" fill="none" stroke="#2E2A26" stroke-width="1.8"/></g>`,
+  // 2.0.10: alas de ángel nuevas (todas blancas, sin línea dorada)
+  angel: "<clipPath id=\"§ID§c\"><path d=\"M44 40 C32 20 14 6 -8 4 C-12 12 -10 20 -6 24 Q-14 30 -8 36 Q-14 44 -6 48 Q-10 58 2 58 Q2 68 14 66 Q22 70 30 64 Q38 64 44 56Z\"/></clipPath><path d=\"M44 40 C32 20 14 6 -8 4 C-12 12 -10 20 -6 24 Q-14 30 -8 36 Q-14 44 -6 48 Q-10 58 2 58 Q2 68 14 66 Q22 70 30 64 Q38 64 44 56Z\" fill=\"#FBF6EC\"/><g clip-path=\"url(#§ID§c)\"><path d=\"M50 46 C34 40 14 32 -16 20\" fill=\"none\" stroke=\"#2E2A26\" stroke-width=\"1.6\"/><g fill=\"none\" stroke=\"#2E2A26\" stroke-width=\"1.5\" stroke-linecap=\"round\"><path d=\"M46 47 C28 40 10 32 -8 36\"/><path d=\"M46 49 C28 46 10 44 -6 48\"/><path d=\"M46 51 C30 52 14 54 2 58\"/><path d=\"M46 53 C34 58 22 62 14 66\"/><path d=\"M46 54 C40 58 34 62 30 64\"/></g></g><path d=\"M44 40 C32 20 14 6 -8 4 C-12 12 -10 20 -6 24 Q-14 30 -8 36 Q-14 44 -6 48 Q-10 58 2 58 Q2 68 14 66 Q22 70 30 64 Q38 64 44 56Z\" fill=\"none\" stroke=\"#2E2A26\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><g transform=\"translate(100 0) scale(-1 1)\"><clipPath id=\"§ID§c\"><path d=\"M44 40 C32 20 14 6 -8 4 C-12 12 -10 20 -6 24 Q-14 30 -8 36 Q-14 44 -6 48 Q-10 58 2 58 Q2 68 14 66 Q22 70 30 64 Q38 64 44 56Z\"/></clipPath><path d=\"M44 40 C32 20 14 6 -8 4 C-12 12 -10 20 -6 24 Q-14 30 -8 36 Q-14 44 -6 48 Q-10 58 2 58 Q2 68 14 66 Q22 70 30 64 Q38 64 44 56Z\" fill=\"#FBF6EC\"/><g clip-path=\"url(#§ID§c)\"><path d=\"M50 46 C34 40 14 32 -16 20\" fill=\"none\" stroke=\"#2E2A26\" stroke-width=\"1.6\"/><g fill=\"none\" stroke=\"#2E2A26\" stroke-width=\"1.5\" stroke-linecap=\"round\"><path d=\"M46 47 C28 40 10 32 -8 36\"/><path d=\"M46 49 C28 46 10 44 -6 48\"/><path d=\"M46 51 C30 52 14 54 2 58\"/><path d=\"M46 53 C34 58 22 62 14 66\"/><path d=\"M46 54 C40 58 34 62 30 64\"/></g></g><path d=\"M44 40 C32 20 14 6 -8 4 C-12 12 -10 20 -6 24 Q-14 30 -8 36 Q-14 44 -6 48 Q-10 58 2 58 Q2 68 14 66 Q22 70 30 64 Q38 64 44 56Z\" fill=\"none\" stroke=\"#2E2A26\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></g>",
   murcielago: `<defs><linearGradient id="mB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A2650"/><stop offset=".6" stop-color="#16121A"/></linearGradient></defs><path d="M40 44 Q28 14 22 18 L10 -8 Q8 6.3999999999999995 -12 10 Q-4 27.4 -14 34 Q1 49.4 -2 54 Q15 64.4 14 64 Q36 64.8 40 62 Z" fill="url(#mB)" stroke="#120F14" stroke-width="2" stroke-linejoin="round"/>
     <path d="M22 18 L-12 10 M22 18 L-14 34 M22 18 L-2 54 M22 18 L14 64" stroke="#6A4E8A" stroke-width="1.6" fill="none" stroke-linecap="round"/>
     <path d="M22 18 l-3 -5" stroke="#120F14" stroke-width="2" stroke-linecap="round"/><g transform="translate(100 0) scale(-1 1)"><path d="M40 44 Q28 14 22 18 L10 -8 Q8 6.3999999999999995 -12 10 Q-4 27.4 -14 34 Q1 49.4 -2 54 Q15 64.4 14 64 Q36 64.8 40 62 Z" fill="url(#mB)" stroke="#120F14" stroke-width="2" stroke-linejoin="round"/>
@@ -985,10 +987,13 @@ Object.assign(ARTE, {
   boina: `<g transform="translate(50 20)"><path d="M-30 6 Q-34 -14 -4 -16 Q30 -18 32 0 Q30 8 18 8 Q0 10 -30 6Z" fill="#C4532F" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><path d="M-22 6 Q0 12 22 6" fill="none" stroke="#2E2A26" stroke-width="2.5"/><path d="M-2 -16 q2 -6 6 -6" fill="none" stroke="#2E2A26" stroke-width="2.5" stroke-linecap="round"/></g>`,
   maceta: `<g transform="translate(50 11)"><path d="M0 -8 C -2 -16 3 -22 0 -32" fill="none" stroke="#2E2A26" stroke-width="5" stroke-linecap="round"/><path d="M0 -8 C -2 -16 3 -22 0 -32" fill="none" stroke="#5E9A3A" stroke-width="2.6" stroke-linecap="round"/><path d="M-1 -17 Q-14 -24 -17 -15 Q-9 -11 -1 -17Z" fill="#5E9A3A" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><path d="M1 -12 Q14 -19 17 -10 Q9 -6 1 -12Z" fill="#5E9A3A" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><path transform="translate(0 -38) scale(1.05)" d="M0 9 L-9 0.5 Q-13 -4 -9 -8 Q-4.5 -11 0 -5.5 Q4.5 -11 9 -8 Q13 -4 9 0.5Z" fill="#E0566B" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><path d="M-6 -44 q-2 2 -1 5" fill="none" stroke="#FBF6EC" stroke-width="2" stroke-linecap="round"/><path d="M-11 -3 L-8.5 12 Q-8 14 -6 14 H6 Q8 14 8.5 12 L11 -3Z" fill="#C4532F" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><rect x="-13.5" y="-8" width="27" height="6.5" rx="2" fill="#9A3E22" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><path d="M-7 3 H7" stroke="#9A3E22" stroke-width="1.6" stroke-linecap="round"/></g>`,
   // 2.0.8: Espada envainada (Lo vi en pines de 3 personas)
+  // 2.0.10: alas de monarca (50 reacciones dadas) y sombrero de perro (entrar a un podio)
+  monarca: "<clipPath id=\"§ID§a\"><path d=\"M44.5 42.5 C37.5 18 23 4.5 8 7.2 C-3.5 9.6 -2.5 28 8.5 36 C19 43 33 46 44.5 48.5Z\"/></clipPath><clipPath id=\"§ID§b\"><path d=\"M44 59.5 C34.5 60 24 65 21.6 74.6 C20 84.5 29.5 87 35.6 80.4 C40.6 73.6 43 66.5 44 62Z\"/></clipPath><path d=\"M47 44 C40 16 24 -2 6 2 C-10 6 -8 30 6 40 C18 48 34 50 47 52Z\" fill=\"#2E2A26\" stroke=\"#2E2A26\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M44.5 42.5 C37.5 18 23 4.5 8 7.2 C-3.5 9.6 -2.5 28 8.5 36 C19 43 33 46 44.5 48.5Z\" fill=\"#D9A21B\"/><g clip-path=\"url(#§ID§a)\" fill=\"none\" stroke=\"#2E2A26\" stroke-width=\"1.5\" stroke-linecap=\"round\"><path d=\"M47 46 C38 32 28 18 16 4\"/><path d=\"M47 48 C34 40 18 30 -2 20\"/><path d=\"M47 50 C34 47 20 43 4 38\"/></g><g fill=\"#FBF6EC\"><circle cx=\"1.6\" cy=\"13\" r=\"1.5\"/><circle cx=\"0.4\" cy=\"21\" r=\"1.5\"/><circle cx=\"2\" cy=\"29\" r=\"1.5\"/><circle cx=\"7\" cy=\"35.6\" r=\"1.3\"/><circle cx=\"13\" cy=\"3.6\" r=\"1.3\"/><circle cx=\"20\" cy=\"2.4\" r=\"1.3\"/></g><path d=\"M46 56 C34 56 20 62 18 74 C16 88 30 92 38 82 C44 74 46 66 47 60Z\" fill=\"#2E2A26\" stroke=\"#2E2A26\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M44 59.5 C34.5 60 24 65 21.6 74.6 C20 84.5 29.5 87 35.6 80.4 C40.6 73.6 43 66.5 44 62Z\" fill=\"#C4532F\"/><g clip-path=\"url(#§ID§b)\" fill=\"none\" stroke=\"#2E2A26\" stroke-width=\"1.5\" stroke-linecap=\"round\"><path d=\"M47 60 C38 66 30 74 24 88\"/><path d=\"M47 61 C42 70 38 78 34 88\"/></g><g fill=\"#FBF6EC\"><circle cx=\"20.4\" cy=\"82\" r=\"1.4\"/><circle cx=\"26\" cy=\"88.4\" r=\"1.4\"/><circle cx=\"33\" cy=\"87.6\" r=\"1.3\"/></g><path d=\"M45 20 Q42 4 33 -6\" fill=\"none\" stroke=\"#2E2A26\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"-7\" r=\"3\" fill=\"#2E2A26\"/><g transform=\"translate(100 0) scale(-1 1)\"><clipPath id=\"§ID§a\"><path d=\"M44.5 42.5 C37.5 18 23 4.5 8 7.2 C-3.5 9.6 -2.5 28 8.5 36 C19 43 33 46 44.5 48.5Z\"/></clipPath><clipPath id=\"§ID§b\"><path d=\"M44 59.5 C34.5 60 24 65 21.6 74.6 C20 84.5 29.5 87 35.6 80.4 C40.6 73.6 43 66.5 44 62Z\"/></clipPath><path d=\"M47 44 C40 16 24 -2 6 2 C-10 6 -8 30 6 40 C18 48 34 50 47 52Z\" fill=\"#2E2A26\" stroke=\"#2E2A26\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M44.5 42.5 C37.5 18 23 4.5 8 7.2 C-3.5 9.6 -2.5 28 8.5 36 C19 43 33 46 44.5 48.5Z\" fill=\"#D9A21B\"/><g clip-path=\"url(#§ID§a)\" fill=\"none\" stroke=\"#2E2A26\" stroke-width=\"1.5\" stroke-linecap=\"round\"><path d=\"M47 46 C38 32 28 18 16 4\"/><path d=\"M47 48 C34 40 18 30 -2 20\"/><path d=\"M47 50 C34 47 20 43 4 38\"/></g><g fill=\"#FBF6EC\"><circle cx=\"1.6\" cy=\"13\" r=\"1.5\"/><circle cx=\"0.4\" cy=\"21\" r=\"1.5\"/><circle cx=\"2\" cy=\"29\" r=\"1.5\"/><circle cx=\"7\" cy=\"35.6\" r=\"1.3\"/><circle cx=\"13\" cy=\"3.6\" r=\"1.3\"/><circle cx=\"20\" cy=\"2.4\" r=\"1.3\"/></g><path d=\"M46 56 C34 56 20 62 18 74 C16 88 30 92 38 82 C44 74 46 66 47 60Z\" fill=\"#2E2A26\" stroke=\"#2E2A26\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M44 59.5 C34.5 60 24 65 21.6 74.6 C20 84.5 29.5 87 35.6 80.4 C40.6 73.6 43 66.5 44 62Z\" fill=\"#C4532F\"/><g clip-path=\"url(#§ID§b)\" fill=\"none\" stroke=\"#2E2A26\" stroke-width=\"1.5\" stroke-linecap=\"round\"><path d=\"M47 60 C38 66 30 74 24 88\"/><path d=\"M47 61 C42 70 38 78 34 88\"/></g><g fill=\"#FBF6EC\"><circle cx=\"20.4\" cy=\"82\" r=\"1.4\"/><circle cx=\"26\" cy=\"88.4\" r=\"1.4\"/><circle cx=\"33\" cy=\"87.6\" r=\"1.3\"/></g><path d=\"M45 20 Q42 4 33 -6\" fill=\"none\" stroke=\"#2E2A26\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"-7\" r=\"3\" fill=\"#2E2A26\"/></g>",
+  perro: "<g transform=\"translate(50 18)\"><clipPath id=\"§ID§p\"><path d=\"M-23 8 Q-26 -14 0 -20 Q26 -14 23 8 Q0 14 -23 8Z\"/></clipPath><path d=\"M-23 8 Q-26 -14 0 -20 Q26 -14 23 8 Q0 14 -23 8Z\" fill=\"#FBF6EC\"/><g clip-path=\"url(#§ID§p)\" fill=\"#7A4E2E\"><ellipse cx=\"-12\" cy=\"-12\" rx=\"9\" ry=\"7\" transform=\"rotate(-20 -12 -12)\"/><ellipse cx=\"9\" cy=\"-4\" rx=\"5.5\" ry=\"6.5\"/><ellipse cx=\"17\" cy=\"-16\" rx=\"4\" ry=\"3\"/><ellipse cx=\"-17\" cy=\"6\" rx=\"4\" ry=\"3\"/></g><path d=\"M-23 8 Q-26 -14 0 -20 Q26 -14 23 8 Q0 14 -23 8Z\" fill=\"none\" stroke=\"#2E2A26\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M-18 -14 Q-34 -12 -32 8 Q-30 16 -22 12 Q-22 -2 -14 -12Z\" fill=\"#7A4E2E\" stroke=\"#2E2A26\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M18 -14 Q34 -12 32 8 Q30 16 22 12 Q22 -2 14 -12Z\" fill=\"#B98A5A\" stroke=\"#2E2A26\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"-7\" cy=\"-5\" r=\"2.2\" fill=\"#2E2A26\"/><circle cx=\"7\" cy=\"-5\" r=\"2.2\" fill=\"#FBF6EC\"/><circle cx=\"7\" cy=\"-5\" r=\"2.2\" fill=\"#2E2A26\"/><ellipse cx=\"0\" cy=\"1\" rx=\"4\" ry=\"2.8\" fill=\"#2E2A26\"/><path d=\"M0 4 q-3 3 -5 1 M0 4 q3 3 5 1\" fill=\"none\" stroke=\"#2E2A26\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><path d=\"M-2 6 Q0 11 2 6Z\" fill=\"#B5577A\" stroke=\"#2E2A26\" stroke-width=\"1\"/></g>",
   espada: `<path d="M21 50 Q40 72 66 84" fill="none" stroke="#2E2A26" stroke-width="8.5" stroke-linecap="round"/><path d="M21 50 Q40 72 66 84" fill="none" stroke="#5C3920" stroke-width="5" stroke-linecap="round"/><path d="M21 50 Q40 72 66 84" fill="none" stroke="#FBF6EC" stroke-width="1" stroke-dasharray="2.5 3" opacity=".7"/><g transform="translate(69 70) rotate(-28) scale(.9)"><path d="M-5.5 3 H5.5 V36 L0 43 L-5.5 36Z" fill="#7A4E2E" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><path d="M-5.5 33 H5.5 V36 L0 43 L-5.5 36Z" fill="#D9A21B" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><path d="M-5.5 10 H5.5" stroke="#D9A21B" stroke-width="2.5"/><circle cx="0" cy="-17" r="4.2" fill="#D9A21B" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><rect x="-3.2" y="-14" width="6.4" height="12" rx="2" fill="#7A4E2E" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><path d="M-4 -11 L4 -9 M-4 -7 L4 -5" stroke="#5C3920" stroke-width="1.4"/><rect x="-13" y="-3" width="26" height="6" rx="3" fill="#D9A21B" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/></g>`,
   duende: `<defs><clipPath id="§ID§"><path d="M24 18 Q30 -12 54 -26 Q70 -34 86 -24 Q76 -20 70 -10 Q66 4 76 18 Z"/></clipPath></defs><path d="M24 18 Q30 -12 54 -26 Q70 -34 86 -24 Q76 -20 70 -10 Q66 4 76 18 Z" fill="#FBF6EC"/><g clip-path="url(#§ID§)" stroke="#D23B32" stroke-width="7"><path d="M-30 30 L30 -40"/><path d="M-14 30 L46 -40"/><path d="M2 30 L62 -40"/><path d="M18 30 L78 -40"/><path d="M34 30 L94 -40"/><path d="M50 30 L110 -40"/></g><path d="M24 18 Q30 -12 54 -26 Q70 -34 86 -24 Q76 -20 70 -10 Q66 4 76 18 Z" fill="none" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><path d="M20 16 L27 24 L33 15 L40 24 L46 15 L53 24 L59 15 L66 24 L72 15 L79 24 L82 15 Q50 6 20 16Z" fill="#2F7D4A" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><circle cx="87" cy="-22" r="6.5" fill="#D9A21B" stroke="#2E2A26" stroke-width="2.5" stroke-linejoin="round"/><path d="M83 -21 H91" stroke="#2E2A26" stroke-width="1.6"/><circle cx="87" cy="-19" r="1.3" fill="#2E2A26"/>`
 });
-const ARTE_ATRAS = new Set(['aro', 'mariposa', 'angel', 'murcielago', 'libelula']);
+const ARTE_ATRAS = new Set(['aro', 'mariposa', 'monarca', 'angel', 'murcielago', 'libelula']);
 let arteN = 0;
 const VB_PIN = '-16 -42 132 152';
 function arte(id, k) {
@@ -1048,6 +1053,8 @@ function crearMapa() {
   S.capa = L.layerGroup().addTo(S.map);
   S.capaEnc = L.layerGroup().addTo(S.map);   // lo del grupo de encuentro activo (modo grupo)
   let t; S.map.on('moveend', () => { clearTimeout(t); t = setTimeout(() => { cargarPines(); guardarVistaMapa(); }, 250); });
+  // el círculo de un montón se cierra al mover o acercar el mapa, o al tocar un lugar vacío
+  S.map.on('movestart zoomstart click', cerrarAbanico);
   // 2.0.8: se abre donde se dejó el mapa; si el teléfono ya dio permiso, se centra en tu ubicación sin preguntar
   const vista = leerVistaMapa();
   if (vista) S.map.setView([Math.max(-85, Math.min(85, vista.lat)), Math.max(-180, Math.min(180, vista.lng))], Math.max(zoomMundo(), vista.z));
@@ -1399,9 +1406,14 @@ function irAlPunto(c) {
   pintarGuia();
   setTimeout(() => {
     if (S.guia !== G || !S.map) return;
-    G.pin = L.marker([c.lat, c.lng], { icon: L.divIcon({ className: '', iconSize: [36, 36], iconAnchor: [18, 36],
-      html: `<div class="pin destino" style="background:${okColor(c.cat_color)}">${ic(c.cat_icon)}</div>` }) })
-      .on('click', () => (c.act === 'encuentro' ? (terminarGuia(), abrirEncuentro(c.actId)) : abrirFicha(c.id))).addTo(S.map);
+    // 2.0.10: si el destino es un hallazgo, su pin ya está en el mapa: solo se marca el suelo con un anillo que late
+    // (antes se dibujaba un segundo pin encima y se veía duplicado). Un punto de encuentro sí lleva su pin.
+    const esPin = c.act !== 'encuentro';
+    G.pin = L.marker([c.lat, c.lng], esPin
+      ? { icon: L.divIcon({ className: '', iconSize: [44, 18], iconAnchor: [22, 9], html: '<div class="guia-anillo" aria-hidden="true"></div>' }), interactive: false, keyboard: false, zIndexOffset: -1000 }
+      : { icon: L.divIcon({ className: '', iconSize: [36, 36], iconAnchor: [18, 36], html: `<div class="pin destino" style="background:${okColor(c.cat_color)}">${ic(c.cat_icon)}</div>` }) });
+    if (!esPin) G.pin.on('click', () => { terminarGuia(); abrirEncuentro(c.actId); });
+    G.pin.addTo(S.map);
     S.map.setView([c.lat, c.lng], 18);
     if (!navigator.geolocation) { G.sinGps = true; return pintarGuia(); }
     G.watch = navigator.geolocation.watchPosition((p) => {
@@ -1430,6 +1442,7 @@ function terminarGuia() {
   if (G.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(G.watch);
   if (G.pin && S.map) { if (S.map.removeLayer) S.map.removeLayer(G.pin); else if (G.pin.el) G.pin.el.remove(); }
   S.guia = null; pintarGuia();
+  if (S.ultimosPines && S.map) pintarPines(S.ultimosPines);
 }
 
 async function cargarPines() {
@@ -1443,6 +1456,7 @@ async function cargarPines() {
     if (S.grupo) return;   // se entró al modo grupo mientras llegaban
     S.ultimosPines = lista;
     pintarPines(lista);
+    if (LU) { moverLupa(LU.x, LU.y, true); }
   } catch (e) { fallo(e); }
   finally { if (alMapaListo) alMapaListo(); }
 }
@@ -1478,11 +1492,132 @@ function pintarPines(lista) {
   if (!S.map || !S.capa) return;
   S.capa.clearLayers();
   const z = S.map.getZoom ? S.map.getZoom() : 16;
+  // 2.0.10: el hallazgo al que te guía "Ir al punto" siempre se ve, aunque un filtro lo esconda
+  const gc = S.guia && S.guia.c && S.guia.c.act !== 'encuentro' ? S.guia.c : null;
+  if (gc && !(lista || []).some((c) => c.id === gc.id)) lista = (lista || []).concat([S.cache.get(gc.id) || gc]);
+  const sueltos = [];
   agrupar(lista || [], z == null ? 16 : z).forEach((x) => {
-    if (x.uno) return L.marker([x.uno.lat, x.uno.lng], { icon: pinIcono(x.uno, z) }).on('click', () => abrirFicha(x.uno.id)).addTo(S.capa);
+    if (x.uno) return sueltos.push(x.uno);
     const b = burbuja(x.varios);
     L.marker([b.lat, b.lng], { icon: b.icon }).on('click', () => S.map.setView([b.lat, b.lng], Math.min((z || 14) + 2, C.MAPA_ADORNOS_DESDE || 16))).addTo(S.capa);
   });
+  // 2.0.10: de cerca, los pines casi en el mismo punto forman un montón (un pin con su número); al tocarlo se abren en círculo
+  const pinSuelto = (c) => L.marker([c.lat, c.lng], { icon: pinIcono(c, z), zIndexOffset: atenuado(c) ? -500 : 0 }).on('click', () => abrirFicha(c.id)).addTo(S.capa);
+  let abierto = false;
+  montones(sueltos, z == null ? 16 : z).forEach((g) => {
+    if (g.length === 1) return pinSuelto(g[0]);
+    const orden = ordenMonton(g);
+    if (S.abanico && g.some((c) => c.id === S.abanico)) { abierto = true; return pintarAbanico(orden, z); }
+    const c = orden[0], icono = pinIcono(c, z), o = icono.options || icono;
+    L.marker([c.lat, c.lng], { icon: L.divIcon({ className: '', iconSize: o.iconSize, iconAnchor: o.iconAnchor,
+        html: `<div class="monton" role="button" aria-label="${esc(C.MONTON_ABRIR.replace('{n}', g.length))}">${o.html}<span class="monton-n">${g.length}</span></div>` }) })
+      .on('click', () => { S.abanico = c.id; pintarPines(S.ultimosPines); }).addTo(S.capa);
+  });
+  if (S.abanico && !abierto) S.abanico = null;
+  const scr = $('#scr-map'); if (scr) scr.classList.toggle('abanico-abierto', !!S.abanico);   // la lupa se aparta mientras el círculo está abierto
+}
+// Pines a menos de C.MONTON_PX píxeles entre sí (al zoom actual) forman un montón
+function montones(lista, z) {
+  const px = C.MONTON_PX || 20, grupos = [];
+  lista.forEach((c) => {
+    const p = proyectar(c.lat, c.lng, z);
+    const g = grupos.find((x) => Math.hypot(x.x - p.x, x.y - p.y) <= px);
+    if (g) g.l.push(c); else grupos.push({ x: p.x, y: p.y, l: [c] });
+  });
+  return grupos.map((g) => g.l);
+}
+// Arriba el más reciente de los que siguen ahí; los de "No está" al final
+const ordenMonton = (g) => g.slice().sort((a, b) => (atenuado(a) - atenuado(b)) || String(b.created_at).localeCompare(String(a.created_at)));
+function pintarAbanico(orden, z) {
+  const n = orden.length, R = Math.min(140, 46 + n * 6), lat = orden.reduce((s, c) => s + c.lat, 0) / n, lng = orden.reduce((s, c) => s + c.lng, 0) / n;
+  const pos = orden.map((c, k) => { const ang = -Math.PI / 2 + k * 2 * Math.PI / n; return { c, dx: Math.round(R * Math.cos(ang)), dy: Math.round(R * Math.sin(ang) * 0.85) }; });
+  const W = 2 * R + 40;
+  // líneas del punto real a cada pin (solo dibujo)
+  L.marker([lat, lng], { interactive: false, keyboard: false, zIndexOffset: -900, icon: L.divIcon({ className: '', iconSize: [W, W], iconAnchor: [W / 2, W / 2],
+    html: `<svg class="abanico-lineas" width="${W}" height="${W}" viewBox="0 0 ${W} ${W}" aria-hidden="true">${pos.map((p) => `<line x1="${W / 2}" y1="${W / 2}" x2="${W / 2 + p.dx}" y2="${W / 2 + p.dy - 6}"/>`).join('')}</svg>` }) }).addTo(S.capa);
+  pos.forEach(({ c, dx, dy }) => {
+    const icono = pinIcono(c, z), o = icono.options || icono;
+    // el mismo pin, corrido para que quede en su lugar del círculo (la punta toca el final de su línea)
+    L.marker([lat, lng], { zIndexOffset: atenuado(c) ? 100 : 200, icon: L.divIcon({ className: '', iconSize: o.iconSize, iconAnchor: [o.iconAnchor[0] - dx, o.iconAnchor[1] - dy + 6], html: o.html }) })
+      .on('click', () => abrirFicha(c.id)).addTo(S.capa);   // el círculo sigue abierto al volver de la ficha
+  });
+  L.marker([lat, lng], { zIndexOffset: 300, icon: L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], html: `<button type="button" class="abanico-centro" aria-label="${esc(C.MONTON_CERRAR)}"></button>` }) })
+    .on('click', cerrarAbanico).addTo(S.capa);
+}
+function cerrarAbanico() { if (!S.abanico) return; S.abanico = null; if (S.ultimosPines) pintarPines(S.ultimosPines); }
+/* 2.0.10 · Lupa de exploración: flota en medio del mapa con un brillo suave. Al tocarla se vuelve una lente que se arrastra;
+   abajo salen las fotos de los hallazgos que quedan dentro (de los pines ya cargados: no hace consultas nuevas).
+   Dentro de la lente el mapa se ve más de cerca. Tocar una foto abre el visor de fotos. */
+let LU = null;
+function abrirLupa() {
+  const scr = $('#scr-map'); if (!scr || !S.map || S.grupo || LU) return;
+  const btn = $('#lupa-flota', scr); if (btn) btn.hidden = true;
+  const lente = document.createElement('div'); lente.className = 'lupa-lente'; lente.setAttribute('role', 'slider');
+  lente.setAttribute('aria-label', C.LUPA_LENTE); lente.tabIndex = 0;
+  lente.innerHTML = '<div class="lupa-vista" id="lupa-vista"></div><span class="lupa-mango" aria-hidden="true"></span>';
+  const tira = document.createElement('div'); tira.className = 'lupa-tira'; tira.id = 'lupa-tira';
+  scr.append(lente, tira);
+  const r = scr.getBoundingClientRect();
+  LU = { lente, tira, x: r.width / 2, y: r.height * 0.42, vista: null, capa: null, t: 0 };
+  // el mapa de adentro: solo para mirar, más de cerca
+  try {
+    LU.vista = L.map($('#lupa-vista', lente), { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false,
+      doubleClickZoom: false, boxZoom: false, keyboard: false, tap: false, inertia: false, fadeAnimation: false, zoomAnimation: false, markerZoomAnimation: false });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, noWrap: true, bounds: MUNDO }).addTo(LU.vista);
+    LU.capa = L.layerGroup().addTo(LU.vista);
+  } catch (e) { LU.vista = null; }
+  moverLupa(LU.x, LU.y, true);
+  LU.alMover = () => { if (LU) moverLupa(LU.x, LU.y); };
+  S.map.on('move', LU.alMover);
+  let arr = null;
+  lente.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); ev.preventDefault(); lente.setPointerCapture(ev.pointerId); arr = { dx: ev.clientX - LU.x, dy: ev.clientY - LU.y }; lente.classList.add('arrastra'); });
+  lente.addEventListener('pointermove', (ev) => { if (!arr || !LU) return; ev.stopPropagation(); moverLupa(ev.clientX - arr.dx, ev.clientY - arr.dy); });
+  const soltar = (ev) => { if (!arr) return; arr = null; lente.classList.remove('arrastra'); if (LU) pintarLupa(); };
+  lente.addEventListener('pointerup', soltar); lente.addEventListener('pointercancel', soltar);
+  lente.addEventListener('keydown', (ev) => { const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[ev.key]; if (d) { ev.preventDefault(); moverLupa(LU.x + d[0], LU.y + d[1], true); } else if (ev.key === 'Escape') cerrarLupa(); });
+  // la lente no deja pasar los gestos al mapa de abajo
+  ['click', 'dblclick', 'wheel', 'touchstart'].forEach((t) => lente.addEventListener(t, (ev) => ev.stopPropagation(), { passive: true }));
+  lente.focus({ preventScroll: true });
+}
+function cerrarLupa() {
+  if (!LU) return;
+  if (LU.alMover && S.map) S.map.off('move', LU.alMover);
+  if (LU.vista) LU.vista.remove();
+  LU.lente.remove(); LU.tira.remove(); LU = null;
+  const btn = $('#lupa-flota'); if (btn) btn.hidden = false;
+}
+function radioLupa() { return LU ? LU.lente.offsetWidth / 2 : 0; }
+function moverLupa(x, y, pintar) {
+  const scr = $('#scr-map'); if (!LU || !scr) return;
+  const w = scr.clientWidth, h = scr.clientHeight, rr = radioLupa() || 70;
+  const abajo = h - (LU.tira.offsetHeight || 150) - 18;
+  LU.x = Math.max(rr, Math.min(w - rr, x)); LU.y = Math.max(rr + 60, Math.min(Math.max(rr + 60, abajo - rr), y));
+  LU.lente.style.left = LU.x + 'px'; LU.lente.style.top = LU.y + 'px';
+  if (LU.vista && S.map) {
+    const c = S.map.containerPointToLatLng([LU.x, LU.y]);
+    LU.vista.invalidateSize(false);
+    LU.vista.setView(c, Math.min(19, Math.round(S.map.getZoom()) + 1), { animate: false });
+  }
+  // mientras se arrastra, el conteo se actualiza a lo mucho 6 veces por segundo
+  const ahora = Date.now();
+  if (pintar || ahora - LU.t > 160) { LU.t = ahora; pintarLupa(); }
+}
+// Hallazgos que quedan dentro de la lente (los pines que el mapa ya tiene)
+function dentroLupa() {
+  if (!LU || !S.map) return [];
+  const rr = radioLupa();
+  return (S.ultimosPines || []).filter(enMapa).filter((c) => { const p = S.map.latLngToContainerPoint([c.lat, c.lng]); return Math.hypot(p.x - LU.x, p.y - LU.y) <= rr; });
+}
+function pintarLupa() {
+  if (!LU) return;
+  const l = recientes(dentroLupa());
+  if (LU.capa) { LU.capa.clearLayers(); const z = LU.vista.getZoom(); l.forEach((c) => L.marker([c.lat, c.lng], { icon: pinIcono(c, z), interactive: false, keyboard: false }).addTo(LU.capa)); }
+  const fotos = l.filter((c) => c.thumb || c.photo).slice(0, 40);
+  const vk = registrarVisor(fotos.map((c) => ({ id: c.id, name: c.name, photo: c.photo, thumb: c.thumb, colonia: c.colonia, autor: c.user_name })));
+  const n = l.length;
+  LU.tira.innerHTML = `<div class="lupa-cab"><span class="grow">${n ? `<b>${esc((n === 1 ? C.LUPA_UNO : C.LUPA_N).replace('{n}', n))}</b><small>${esc(fotos.length ? C.LUPA_TOCA : C.LUPA_SIN_FOTO)}</small>`
+      : `<b>${esc(C.LUPA_VACIA)}</b><small>${esc(C.LUPA_MUEVE)}</small>`}</span>${ib('lupa_cerrar', 'x', 'lupa_cerrar', '', 'sm')}</div>
+    ${fotos.length ? `<div class="lupa-fotos">${fotos.map((c) => `<button data-act="visor" data-v="${vk}" data-id="${c.id}" aria-label="${esc(c.name)}"><img src="${foto(c, true)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}`;
 }
 // Fila de filtros compartida por el mapa y el muro
 function chipsFiltro(f, act, conPropios) {
@@ -1536,6 +1671,7 @@ function pintarApp() {
           <span class="grupo-ib">${ib('buscar_mapa', 'search', 'buscar_personas', '', 'sm')}${ib('tabla', 'trophy', 'tabla', '', 'sm')}${ib('avisos', 'mail-heart', 'avisos', 'data-campana', 'sm')}<span id="atajo-ayuda" class="atajo-ayuda">${gruposEncuentro().length ? botonAyuda() : ''}</span>${ib('dudas', 'help', 'dudas', '', 'sm')}</span></div>
       </div>
       <div class="map-side">${ib('ubicar', 'current-location', 'ubicar')}${ib('cerca', 'walk', 'cerca')}</div>
+      <button class="lupa-flota" id="lupa-flota" data-act="lupa" data-tip="${esc(C.AYUDA.lupa)}" aria-label="${esc(C.AYUDA.lupa)}"><span class="lupa-brillo" aria-hidden="true"></span><svg viewBox="0 0 24 24" fill="none" stroke="#2E2A26" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l5.5 5.5"/><path d="M7.5 8.2a3 3 0 0 1 2.6-1.6" stroke="#D9A21B"/></svg></button>
       <div class="panel-grupo" id="panel-grupo" hidden></div>
       <div id="guia-punto" class="guia-punto" hidden></div>
       <div id="instalar-franja" class="instalar-franja" hidden><button class="row grow" data-act="instalar" style="text-align:left">${ic('device-mobile')}<span class="grow">${esc(C.INSTALAR_FRANJA)}</span></button>${ib('instalar_no', 'x', 'cerrar', '', 'sm ghost')}</div>
@@ -1574,8 +1710,8 @@ function refrescarActual() { if (S.tab === 'map') cargarPines(); else if ($('#sc
 /* Muro */
 function reaccionesHTML(c) {
   const propio = c.user_id === S.user.id;
-  // En lo tuyo "No está" es solo un ícono, del tamaño de las reacciones
-  const noEsta = puedoMarcarAusencia(c) ? `<button class="react ${propio ? '' : 'con-texto'} ausencia ${atenuado(c) ? 'on' : ''}" data-act="ya_no_esta" data-id="${c.id}" data-tip="${esc(C.AYUDA.ausencia_ayuda)}" aria-label="${esc(C.AYUDA.ausencia_ayuda)}">${ic('map-pin-off')}${propio ? '' : `<span class="react-lbl">${esc(C.AYUDA.ausencia)}</span>`}${c.ausencias ? `<span class="n">${c.ausencias}</span>` : ''}</button>` : '';
+  // 2.0.10: "No está" siempre lleva su texto, también en lo tuyo (solo el ícono no se entendía)
+  const noEsta = puedoMarcarAusencia(c) ? `<button class="react con-texto ${propio ? 'fija' : ''} ausencia ${atenuado(c) ? 'on' : ''}" data-act="ya_no_esta" data-id="${c.id}" data-tip="${esc(C.AYUDA.ausencia_ayuda)}" aria-label="${esc(C.AYUDA.ausencia_ayuda)}">${ic('map-pin-off')}<span class="react-lbl">${esc(C.AYUDA.ausencia)}</span>${c.ausencias ? `<span class="n">${c.ausencias}</span>` : ''}</button>` : '';
   // "Lo vi" confirma un lugar: en una foto sin mapa no aplica
   return `<div class="reacts">${C.REACCIONES.filter((r) => r.tipo !== 'eye' || marcaMapa(c)).map((r) => {
     const n = (c.reactions || {})[r.tipo] || 0, mia = (c.my_reactions || []).includes(r.tipo);
@@ -1805,12 +1941,127 @@ function portadasColeccion(propias, sinCol) {
   return `<div class="portadas">${tarjetas.join('')}</div>`;
 }
 function rejilla(lista, mostrarPrivado) {
-  return `<div class="grid">${lista.map((c) => `<div class="tile" data-act="ficha" data-id="${c.id}" role="button" aria-label="${esc(c.name)}">
+  const vk = registrarVisor(lista.map((c) => ({ id: c.id, name: c.name, photo: c.photo, thumb: c.thumb, colonia: c.colonia, autor: c.user_name, sinMapa: c.en_mapa === false })));
+  return `<div class="grid">${lista.map((c) => `<div class="tile" ${c.thumb || c.photo ? `data-act="visor" data-v="${vk}" data-id="${c.id}"` : `data-act="ficha" data-id="${c.id}"`} role="button" aria-label="${esc(c.name)}">
     ${c.thumb || c.photo ? `<img src="${foto(c, true)}" alt="" loading="lazy">` : `<div class="noimg">${ic(c.cat_icon)}</div>`}
     <span class="badge" style="background:${okColor(c.cat_color)}">${ic(c.cat_icon)}</span>
     ${c.sightings_count ? `<span class="count">${ic('repeat')}${c.sightings_count}</span>` : ''}
     ${mostrarPrivado && c.is_private ? `<span class="lock">${ic('lock')}</span>` : ''}
     ${c.en_mapa === false ? `<span class="marca-sinmapa" data-tip="${esc(C.SIN_MAPA_CORTO)}" aria-label="${esc(C.SIN_MAPA_CORTO)}">${ic('map-pin-off')}</span>` : ''}</div>`).join('')}</div>`;
+}
+
+/* 2.0.10 · Visor de fotos de una colección: fondo tinta, foto de orilla a orilla, flechas y contador debajo,
+   nombre/lugar/autora con "Ver ficha" y tira de miniaturas. Deslizar cambia de foto; pellizcar o dos toques acerca.
+   Se carga la foto completa (sin bajar calidad) y solo se precargan la anterior y la siguiente. */
+const VISORES = new Map(); let visorN = 0;
+function registrarVisor(items) {
+  const l = items.filter((x) => x.photo || x.thumb);
+  const k = 'v' + (++visorN); VISORES.set(k, l);
+  if (VISORES.size > 30) VISORES.delete(VISORES.keys().next().value);   // solo las listas recientes
+  return k;
+}
+let VZ = null;   // estado del visor abierto
+function abrirVisor(k, id) {
+  const l = VISORES.get(k); if (!l || !l.length) return id && abrirFicha(id);
+  const i = Math.max(0, l.findIndex((x) => x.id === id));
+  cerrarVisor();
+  const el = document.createElement('div'); el.className = 'visor'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', C.VISOR_TITULO);
+  document.body.appendChild(el);
+  VZ = { l, i, el, z: 1, x: 0, y: 0, previo: document.activeElement };
+  el.innerHTML = `<div class="visor-arriba"><button class="visor-x" data-act="visor_cerrar" aria-label="${esc(C.AYUDA.cerrar || 'Cerrar')}">${ic('x')}</button></div>
+    <div class="visor-foto" id="visor-foto"><img id="visor-img" alt="" draggable="false"></div>
+    <div class="visor-nav">${l.length > 1 ? `<button class="visor-fl" data-act="visor_ir" data-d="-1" aria-label="${esc(C.VISOR_ANTERIOR)}">${ic('chevron-left')}</button>` : ''}
+      <span class="visor-cuenta" id="visor-cuenta" aria-live="polite"></span>
+      ${l.length > 1 ? `<button class="visor-fl" data-act="visor_ir" data-d="1" aria-label="${esc(C.VISOR_SIGUIENTE)}">${ic('chevron-right')}</button>` : ''}</div>
+    <div class="visor-info" id="visor-info"></div>
+    ${l.length > 1 ? `<div class="visor-tira" id="visor-tira">${l.map((x, j) => `<button data-act="visor_a" data-i="${j}" aria-label="${esc(x.name || 'Foto ' + (j + 1))}"><img src="${foto(x, true)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}`;
+  gestosVisor($('#visor-foto', el));
+  document.addEventListener('keydown', teclasVisor);
+  pintarVisor();
+  const x = $('.visor-x', el); if (x) x.focus({ preventScroll: true });
+}
+function cerrarVisor() {
+  if (!VZ) return;
+  document.removeEventListener('keydown', teclasVisor);
+  VZ.el.remove(); const p = VZ.previo; VZ = null;
+  if (p && p.isConnected && p.focus) p.focus({ preventScroll: true });
+}
+function teclasVisor(ev) {
+  if (!VZ) return;
+  if (ev.key === 'Escape') { ev.preventDefault(); cerrarVisor(); }
+  else if (ev.key === 'ArrowLeft') irVisor(VZ.i - 1);
+  else if (ev.key === 'ArrowRight') irVisor(VZ.i + 1);
+}
+function irVisor(i) {
+  if (!VZ) return; const n = VZ.l.length;
+  if (n < 2) return;
+  VZ.i = (i + n) % n; pintarVisor();
+}
+function pintarVisor() {
+  const { l, i, el } = VZ, x = l[i];
+  VZ.z = 1; VZ.x = 0; VZ.y = 0;
+  const img = $('#visor-img', el);
+  img.style.transform = ''; img.classList.remove('lista');
+  img.onload = () => img.classList.add('lista');
+  img.src = foto(x, true);                    // la miniatura aparece al instante...
+  const completa = foto(x, false);
+  if (completa !== img.src) { const g = new Image(); g.onload = () => { if (VZ && VZ.l[VZ.i] === x) img.src = completa; }; g.src = completa; }   // ...y se cambia por la foto completa
+  img.alt = x.name || '';
+  $('#visor-cuenta', el).textContent = `${i + 1} / ${l.length}`;
+  const lugar = x.sinMapa ? C.SIN_MAPA_CORTO : x.colonia || '';
+  $('#visor-info', el).innerHTML = `<div class="grow" style="min-width:0"><b class="serif">${esc(x.name || '—')}</b>
+      ${lugar || x.autor ? `<div class="visor-donde">${lugar ? `${ic(x.sinMapa ? 'map-pin-off' : 'map-pin')} ${esc(lugar)}` : ''}${lugar && x.autor ? ' · ' : ''}${x.autor ? esc(x.autor) : ''}</div>` : ''}</div>
+    <button class="btn sm visor-ficha" data-act="visor_ficha" data-id="${x.id}">${ic('arrow-up-right')} ${esc(C.VISOR_FICHA)}</button>`;
+  const tira = $('#visor-tira', el);
+  if (tira) {
+    $$('button', tira).forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-current', j === i ? 'true' : 'false'); });
+    const b = tira.children[i]; if (b) tira.scrollTo({ left: b.offsetLeft - (tira.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
+  }
+  // Solo la anterior y la siguiente se precargan
+  if (l.length > 1) [i - 1, i + 1].forEach((j) => { const v = l[(j + l.length) % l.length]; if (v) new Image().src = foto(v, false); });
+}
+function zoomVisor(img) { img.style.transform = VZ.z > 1 ? `translate(${VZ.x}px,${VZ.y}px) scale(${VZ.z})` : ''; }
+function limitarVisor(caja) {
+  const mx = caja.clientWidth * (VZ.z - 1) / 2, my = caja.clientHeight * (VZ.z - 1) / 2;
+  VZ.x = Math.max(-mx, Math.min(mx, VZ.x)); VZ.y = Math.max(-my, Math.min(my, VZ.y));
+}
+function gestosVisor(caja) {
+  const img = $('img', caja), dedos = new Map();
+  let ini = null, toque = 0;
+  const dist = () => { const [a, b] = [...dedos.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  caja.addEventListener('pointerdown', (ev) => {
+    if (!VZ) return;
+    caja.setPointerCapture(ev.pointerId);
+    img.style.transition = 'none';
+    dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (dedos.size === 2) ini = { tipo: 'pellizco', d: dist(), z: VZ.z };
+    else if (dedos.size === 1) ini = { tipo: VZ.z > 1 ? 'mover' : 'deslizar', x: ev.clientX, y: ev.clientY, ox: VZ.x, oy: VZ.y };
+  });
+  caja.addEventListener('pointermove', (ev) => {
+    if (!VZ || !dedos.has(ev.pointerId) || !ini) return;
+    dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (ini.tipo === 'pellizco' && dedos.size === 2) { VZ.z = Math.max(1, Math.min(4, ini.z * dist() / ini.d)); limitarVisor(caja); zoomVisor(img); }
+    else if (ini.tipo === 'mover') { VZ.x = ini.ox + ev.clientX - ini.x; VZ.y = ini.oy + ev.clientY - ini.y; limitarVisor(caja); zoomVisor(img); }
+    else if (ini.tipo === 'deslizar') { const dx = ev.clientX - ini.x; img.style.transform = `translateX(${dx}px)`; }
+  });
+  const fin = (ev) => {
+    if (!dedos.has(ev.pointerId)) return;
+    const p = dedos.get(ev.pointerId); dedos.delete(ev.pointerId);
+    if (!dedos.size) img.style.transition = '';
+    if (!VZ || !ini) return;
+    if (ini.tipo === 'deslizar') {
+      const dx = p.x - ini.x, dy = p.y - ini.y;
+      img.style.transform = '';
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { irVisor(VZ.i + (dx < 0 ? 1 : -1)); ini = null; return; }
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {   // dos toques: acercar o volver
+        const ahora = Date.now();
+        if (ahora - toque < 320) { VZ.z = VZ.z > 1 ? 1 : 2.5; VZ.x = VZ.y = 0; zoomVisor(img); toque = 0; } else toque = ahora;
+      }
+    }
+    if (ini.tipo === 'pellizco' && VZ.z < 1.05) { VZ.z = 1; VZ.x = VZ.y = 0; zoomVisor(img); }
+    ini = dedos.size === 1 ? (() => { const [q] = [...dedos.values()]; return { tipo: VZ.z > 1 ? 'mover' : 'deslizar', x: q.x, y: q.y, ox: VZ.x, oy: VZ.y }; })() : null;
+  };
+  caja.addEventListener('pointerup', fin); caja.addEventListener('pointercancel', fin);
 }
 
 /* Perfil (propio en pestaña, ajeno en hoja) */
@@ -2222,7 +2473,8 @@ function comentariosHTML(c, H) {
 // Todas las fotos del sujeto: la más reciente primero
 function galeria(c, H) {
   const inicial = { photo: c.photo, thumb: c.thumb, created_at: c.created_at, colonia: c.colonia, lat: c.lat, lng: c.lng, user_name: c.user_name, user_id: c.user_id, inicial: true };
-  const resto = (H.lista || []).slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  // 2.0.10: en orden de tiempo, de la más antigua a la más reciente (la original siempre primero)
+  const resto = (H.lista || []).slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   return [inicial].concat(resto);
 }
 // Debajo de una foto que no es la original: de quién es, cuándo, su nota y qué se puede hacer con ella
@@ -2350,12 +2602,11 @@ function registroHTML() {
     ${R.destino ? `<div class="row" style="justify-content:center;margin-bottom:12px">${ib('sin_foto', 'map-pin', 'sin_foto')}</div>` : ''}
     <div class="tiny row" id="gps-estado">${gpsTexto()}</div>`;
   const esGrupo = (R.dest || '').startsWith('g:'), enc = !R.destino && destEncuentro(), punto = enc && R.encModo === 'punto';
-  // Sobre la foto: original o sin fondo, público o secreto y etiquetar, en botones pequeños
+  // Debajo de la foto, en una sola fila: original o sin fondo, público o secreto, etiquetar y en el mapa o sin mapa
   const herr = `<div class="foto-herr">
       <div class="toggle mini">
         <button type="button" class="${!R.usarRecorte ? 'on' : ''}" data-act="usar_original" data-tip="${C.AYUDA.original}" aria-label="${C.AYUDA.original}">${ic('photo')}</button>
         <button type="button" class="${R.usarRecorte ? 'on' : ''}" data-act="recortar" data-tip="${C.AYUDA.recortar}" aria-label="${C.AYUDA.recortar}">${ic('scissors')}</button></div>
-      ${R.usarRecorte ? '' : `<button type="button" class="ib mini" data-act="pista_encuadre" data-tip="${esc(C.AYUDA.encuadrar)}" aria-label="${esc(C.AYUDA.encuadrar)}">${ic('arrows-move')}</button>`}
       ${R.destino || enc ? '' : `<div class="toggle mini" data-pick="priv" id="campo-priv" ${esGrupo ? 'hidden' : ''}>
         <button type="button" data-act="elegir" data-v="0" class="${R.priv ? '' : 'on'}" data-tip="${C.AYUDA.publico}" aria-label="${C.AYUDA.publico}">${ic('eye')}</button><button type="button" data-act="elegir" data-v="1" class="${R.priv ? 'on' : ''}" data-tip="${C.AYUDA.privado}" aria-label="${C.AYUDA.privado}">${ic('lock')}</button></div>
       <button type="button" class="ib mini ${R.etiquetas.length ? 'on' : ''}" id="campo-etiquetas" ${R.priv ? 'hidden' : ''} data-act="etiquetar_registro" data-tip="${esc(R.etiquetas.length ? (R.etiquetasNombres.join(', ') || R.etiquetas.length + ' personas') : C.AYUDA.etiquetar)}" aria-label="${esc(C.AYUDA.etiquetar)}">${ic('tag')}${R.etiquetas.length ? `<b class="cuenta">${R.etiquetas.length}</b>` : ''}</button>
@@ -2365,7 +2616,7 @@ function registroHTML() {
   return `${cabeza(titulo)}
     ${R.original ? `<div class="foto-caja">${R.usarRecorte ? `<img class="big" id="vista" src="${R.vistaUrl}" alt="">`
       : `<canvas class="encuadre" id="encuadre" aria-label="${esc(C.AYUDA.encuadrar)}"></canvas>`}
-      <div class="progress foto-prog" id="prog" hidden><div></div></div>${herr}</div>` : ''}
+      <div class="progress foto-prog" id="prog" hidden><div></div></div></div>${herr}` : ''}
     ${R.destino ? '' : `<div class="campo-fila">${selectorDestino(R.dest)}</div>
     ${enc ? `<div class="toggle mini enc-modo" role="group">
       <button type="button" class="${punto ? '' : 'on'}" data-act="reg_enc_modo" data-v="mira" aria-pressed="${!punto}">${ic('eye')} ${esc(C.ENC_MODO_MIRA)}</button>
@@ -2868,7 +3119,11 @@ async function revisarPremios() {
     (l || []).forEach((p) => { const clave = `${p.premio}:${p.ambito || ''}`; if (!ya.has(clave) && C.PREMIOS_PIN[p.premio]) S.colaPremios.push(Object.assign({ clave }, p)); });
     // la primera vez: la inauguración del guardarropa va antes (con el sombrero de bruja, si llegó)
     if (!inauguracionVista() && !S.colaPremios.some((p) => p.inaugura)) S.colaPremios.unshift({ clave: 'inaugura', inaugura: true });
-  } catch (e) { /* si falla, se revisa la próxima vez */ }
+  } catch (e) {
+    // 2.0.10: si falla, se anota (sin datos personales) y se revisa la próxima vez
+    const t = String((e && (e.code || '')) + ' ' + ((e && e.message) || e || '')).slice(0, 300);
+    if (navigator.onLine && api.registrarErrorPremios && t.trim() && !/Failed to fetch|NetworkError|Load failed/i.test(t)) api.registrarErrorPremios('v' + C.VERSION + ' ' + t).catch(() => {});
+  }
   revisandoPremios = false;
   siguientePremio();
 }
@@ -3475,7 +3730,7 @@ function abrirGrupo(gid) {
     return `${cabeza(`<span class="row">${ic(g.icon)} ${esc(g.name)}</span>`)}
       <div class="row wrap" style="margin-bottom:12px">
         <span class="catb" style="background:${okColor(g.color)}">${ic(g.is_public ? 'world' : 'lock')}${esc(g.is_public ? C.AYUDA.grupo_publico : C.AYUDA.grupo_privado)}</span>
-        <span class="muted row">${ic('users')} ${D.miembros ? D.miembros.length : '…'}</span></div>
+</div>
       <div class="row wrap" style="margin-bottom:14px">
         ${soyMiembro ? `<button class="btn sm" data-act="invitar_grupo" data-id="${g.id}">${ic('user-plus')} ${esc(C.INVITAR_BOTON)}</button>`
           : g.is_public && g.tipo !== 'encuentro' && D.solicitud !== undefined ? botonSolicitud(g.id, D.solicitud) : ''}
@@ -3490,13 +3745,17 @@ function abrirGrupo(gid) {
         ${soyMiembro && !soyDuena ? ib('salir_grupo', 'door-exit', 'salir_grupo', `data-id="${g.id}"`) : ''}
       </div>
       ${soyMiembro && nivelDe('grupo', g.id) >= 100 ? `<div class="field"><label>${ic('crown')} ${esc(C.AYUDA.color_premio)}</label>${selectorColorPremio('grupo', g.id, colorPremioActual('grupo', g.id))}</div>` : ''}
-      ${D.miembros ? (soyAdmin ? `<div class="list miembros-grupo" style="margin-bottom:14px">${D.miembros.map((m) => {
+      ${D.miembros ? (() => { const abierto = S.miembrosAbiertos.has(g.id);
+        // 2.0.10: las fotos primero; los miembros en un desplegable (cerrado al abrir el grupo)
+        return `<button type="button" class="desp-miembros ${abierto ? 'abierto' : ''}" data-act="grupo_miembros" data-id="${g.id}" aria-expanded="${abierto}">
+          ${ic('users')}<b class="grow">${esc(C.GRUPO_MIEMBROS.replace('{n}', D.miembros.length))}</b>${ic('chevron-down')}</button>
+        ${abierto ? (soyAdmin ? `<div class="list miembros-grupo" style="margin-bottom:14px">${D.miembros.map((m) => {
           const duena = m.user_id === g.owner, gestionar = m.user_id !== S.user.id && !duena && (soyDuena || !m.coadmin);
           return `<div class="li"><button class="row grow" data-act="perfil" data-id="${m.user_id}" style="text-align:left;min-width:0">${avatar(m)}<b class="grow">${esc(m.name || '')}</b>
             ${duena ? `<span data-tip="${esc(C.AYUDA.duena)}">${ic('crown')}</span>` : m.coadmin ? `<span data-tip="${esc(C.AYUDA.coadmin)}">${ic('shield')}</span>` : ''}</button>
             ${gestionar ? ib('miembro_grupo', 'dots-vertical', 'miembro', `data-id="${m.user_id}" data-g="${g.id}"`, 'sm') : ''}</div>`; }).join('')}</div>`
-        : `<div class="chips" style="flex-wrap:wrap;margin-bottom:14px">${D.miembros.map((m) => `<button class="chip" data-act="perfil" data-id="${m.user_id}">${avatar(m)}${esc(m.name || '')}${m.user_id === g.owner ? ic('crown') : m.coadmin ? ic('shield') : ''}</button>`).join('')}</div>`) : ''}
-      ${D.cards === null ? `<div class="empty"><span class="spin">${ic('loader-2')}</span></div>` : D.cards.length ? rejilla(D.cards, false)
+        : `<div class="chips" style="flex-wrap:wrap;margin-bottom:14px">${D.miembros.map((m) => `<button class="chip" data-act="perfil" data-id="${m.user_id}">${avatar(m)}${esc(m.name || '')}${m.user_id === g.owner ? ic('crown') : m.coadmin ? ic('shield') : ''}</button>`).join('')}</div>`) : ''}`; })() : ''}
+      ${D.cards === null ? `<div class="empty"><span class="spin">${ic('loader-2')}</span></div>` : D.cards.length ? `<div class="grupo-fotos">${rejilla(D.cards, false)}</div>`
         : `<div class="empty">${ic('camera')}<p>Aún no hay hallazgos en este grupo</p></div>`}`;
   };
   abrirHoja(render, null, 'grupo');
@@ -3772,6 +4031,7 @@ function pintarModoGrupo() {
   const scr = $('#scr-map'); if (!scr) return;
   const D = S.grupo;
   scr.classList.toggle('modo-grupo', !!D);
+  if (D) cerrarLupa();
   pintarFranjaCompartir();
   const cab = $('#grupo-cab'), panel = $('#panel-grupo');
   if (!D) { if (cab) { cab.hidden = true; cab.innerHTML = ''; } if (panel) { soltarFoco(panel); panel.hidden = true; panel.innerHTML = ''; } scr.style.removeProperty('--panel-alto'); pintarFiltrosMapa(); return; }
@@ -4800,8 +5060,9 @@ function galeriaCatHTML(D, uid, cat) {
     <button class="row galeria-persona" data-act="perfil" data-id="${uid}" style="text-align:left">${avatar(v)}<div class="grow"><b>${esc(v.name)}${medallaNombre(uid)}</b>${c ? `<div class="muted tiny">${esc(C.GALERIA_DE.replace('{c}', c.name))}</div>` : ''}</div></button>
     ${c && S.user && uid !== S.user.id ? (() => { const sigo = (S.sigoCols || []).some((x) => x.category_id === cat);
       return `<button class="btn ${sigo ? 'alt' : ''} block seguir-col" data-act="seguir_coleccion" data-id="${cat}" aria-pressed="${sigo}" style="margin-bottom:12px">${ic(sigo ? 'user-check' : 'user-plus')} ${esc(sigo ? C.SIGUIENDO_COLECCION : C.SEGUIR_COLECCION)}</button>`; })() : ''}
-    ${items.length ? `<div class="vgrid">${items.map((h) => `<figure class="vtile" data-act="ficha" data-id="${h.id}" role="button" aria-label="${esc(h.name)}">
-      <img src="${api.photoUrl(h.thumb || h.photo)}" alt="" loading="lazy"><figcaption><b>${esc(h.name)}</b>${h.colonia ? `<span>${ic('map-pin')} ${esc(h.colonia)}</span>` : ''}</figcaption></figure>`).join('')}</div>`
+    ${items.length ? `<div class="vgrid">${(() => { const vk = registrarVisor(items.map((h) => ({ id: h.id, name: h.name, photo: h.photo, thumb: h.thumb, colonia: h.colonia, autor: v.name })));
+      return items.map((h) => `<figure class="vtile" ${h.thumb || h.photo ? `data-act="visor" data-v="${vk}"` : 'data-act="ficha"'} data-id="${h.id}" role="button" aria-label="${esc(h.name)}">
+      <img src="${api.photoUrl(h.thumb || h.photo)}" alt="" loading="lazy"><figcaption><b>${esc(h.name)}</b>${h.colonia ? `<span>${ic('map-pin')} ${esc(h.colonia)}</span>` : ''}</figcaption></figure>`).join(''); })()}</div>`
       : `<div class="empty">${ic('photo')}<p>${esc(C.GALERIA_VACIA)}</p></div>`}
     <button class="btn alt block" data-act="ver_vitrina" data-id="${uid}" style="margin-top:14px">${ic('photo')} ${esc(C.GALERIA_VITRINA)}</button>`;
 }
@@ -5992,6 +6253,14 @@ const ACCIONES = {
   refrescar: () => pintarMuro(),
   mas: () => pintarMuro(true),
   ficha: (b) => abrirFicha(b.dataset.id, b.dataset.s ? { foto: b.dataset.s } : null),
+  visor: (b) => abrirVisor(b.dataset.v, b.dataset.id),
+  visor_cerrar: () => cerrarVisor(),
+  grupo_miembros: (b) => { const id = b.dataset.id; if (S.miembrosAbiertos.has(id)) S.miembrosAbiertos.delete(id); else S.miembrosAbiertos.add(id); dibujarHoja(); },
+  lupa: () => abrirLupa(),
+  lupa_cerrar: () => cerrarLupa(),
+  visor_ir: (b) => VZ && irVisor(VZ.i + (+b.dataset.d)),
+  visor_a: (b) => irVisor(+b.dataset.i),
+  visor_ficha: (b) => { const id = b.dataset.id; cerrarVisor(); abrirFicha(id); },
   comentar_ficha: (b) => abrirFicha(b.dataset.id, { modo: b.dataset.ver ? 'coms' : 'comentar' }),
   perfil: (b) => abrirPerfil(b.dataset.id),
   galeria(b) { const top = hojaArriba(); if (!top || top.tipo !== 'ficha' || !fichaH) return; fichaH.i = +b.dataset.i; dibujarHoja(); },
@@ -6044,7 +6313,6 @@ const ACCIONES = {
   ver_vitrina: (b) => abrirVitrina(b.dataset.id),
   aviso_rapido: (b) => hojaAvisoRapido(b.dataset.id || null),
   ya_no_esta(b) { const c = S.cache.get(b.dataset.id); if (c) marcarAusencia(b, c); },
-  pista_encuadre: () => aviso(C.ENCUADRE_PISTA, 'arrows-move'),
   col_guardar: (b) => guardarCol(b),
   persona_sin_col: (b) => hojaSinColeccion(b.dataset.id),
   descargar_fichas(b) { const t = b.dataset.tipo; hojaPDF(t === 'coleccion' ? { tipo: t, cat: b.dataset.id || null } : { tipo: t, gid: b.dataset.id }); },

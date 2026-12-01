@@ -3,7 +3,7 @@
    Casi todos los cambios se hacen aquí, sin tocar app.js.
    ===================================================================== */
 window.CONFIG = {
-  VERSION: '2.0.9.1',
+  VERSION: '2.0.10',
 
   // Datos de tu proyecto de Supabase (Settings → API). Son públicos por
   // diseño: la seguridad la dan las reglas de la base de datos.
@@ -135,7 +135,8 @@ window.CONFIG = {
     mono: { nombre: 'Moño', espacio: 'cabeza' }, camara: { nombre: 'Cámara de rollo', espacio: 'cuerpo' }, bruja: { nombre: 'Sombrero de bruja', espacio: 'cabeza' },
     gorra: { nombre: 'Gorra de mezclilla', espacio: 'cabeza' }, lentes3d: { nombre: 'Lentes 3D', espacio: 'cabeza' },
     boina: { nombre: 'Boina', espacio: 'cabeza' }, maceta: { nombre: 'Maceta de corazón', espacio: 'cabeza' }, duende: { nombre: 'Gorro de duende', espacio: 'cabeza' },
-    espada: { nombre: 'Espada', espacio: 'cuerpo' }
+    espada: { nombre: 'Espada', espacio: 'cuerpo' },
+    monarca: { nombre: 'Alas de monarca', espacio: 'espalda' }, perro: { nombre: 'Sombrero de perro', espacio: 'cabeza' }
   },
   // Por qué se ganó cada premio: "largo" al ganarlo, "corto" en el guardarropa ({c} = nombre de la colección o colecciones)
   PREMIO_MOTIVO: {
@@ -169,7 +170,9 @@ window.CONFIG = {
     boina: ['Porque alguien guardó uno de tus hallazgos en sus favoritos.', 'Te guardaron en favoritos'],
     maceta: ['Por comentar en pines de otras personas.', 'Comentar'],
     duende: ['Por usar la app en diciembre de 2026.', 'Diciembre 2026'],
-    espada: ['Por marcar "Lo vi" en pines de 3 personas distintas.', 'Lo vi en pines de 3 personas']
+    espada: ['Por marcar "Lo vi" en pines de 3 personas distintas.', 'Lo vi en pines de 3 personas'],
+    monarca: ['Por dar 50 reacciones a pines de otras personas.', '50 reacciones dadas'],
+    perro: ['Por entrar al podio por primera vez.', 'Entrar al podio']
   },
   // Qué medalla lleva regalo (el regalo se ve, el premio no)
   PREMIO_META: {
@@ -398,11 +401,11 @@ window.CONFIG = {
   COL_QUITAR_CONFIRMAR: '¿Quitar esta foto de la comunidad? Se borra también su nota.',
   // Hallazgos heredados (traspaso)
   PERFIL_COLECCIONES: 'Colecciones',
-  TOP_FOTOS: 'Top de los 7 días',
+  TOP_FOTOS: 'Top semanal',
   TOP_SIEMPRE: 'Top de todos los tiempos',
-  TOP_SIEMPRE_TEXTO: 'Las 20 fotos públicas con más interacción de todos los tiempos (si hay empate en el último lugar, entran todas): reacciones, comentarios, reencuentros, "Lo vi" y "No está".',
+  TOP_SIEMPRE_TEXTO: 'Ayuda a tu publicación favorita a permanecer en el podio interactuando con ella y compartiéndola.',
   TOP_SIEMPRE_VACIO: 'Todavía no hay fotos con interacción',
-  TOP_TEXTO: 'Las 10 fotos publicadas en los últimos 7 días con más interacción (si hay empate en el último lugar, entran todas): reacciones, comentarios, reencuentros, "Lo vi" y "No está".',
+  TOP_TEXTO: 'Novedades de la comunidad con más impacto.',
   // 1.9.5 · Campeones
   CAMPEONES_TITULO: 'Campeones',
   CAMPEONES_TABLA: 'Tabla',
@@ -664,6 +667,13 @@ window.CONFIG = {
   GALERIA_DE: 'Colección de {c}',
   GALERIA_VACIA: 'Aún no hay hallazgos públicos con foto en esta colección',
   GALERIA_VITRINA: 'Ver toda su vitrina',
+  // 2.0.10 · visor de fotos de una colección
+  GRUPO_MIEMBROS: 'Miembros · {n}',
+  MONTON_ABRIR: '{n} hallazgos en este punto: toca para verlos', MONTON_CERRAR: 'Cerrar el círculo', MONTON_PX: 20,
+  // 2.0.10 · lupa de exploración en el mapa
+  LUPA_LENTE: 'Lupa: arrástrala sobre los pines', LUPA_N: 'En esta zona · {n} hallazgos', LUPA_UNO: 'En esta zona · 1 hallazgo',
+  LUPA_TOCA: 'Toca una foto para verla', LUPA_SIN_FOTO: 'Aquí no hay fotos para ver', LUPA_VACIA: 'Mueve la lupa sobre los pines', LUPA_MUEVE: 'Aquí no hay hallazgos',
+  VISOR_TITULO: 'Fotos de la colección', VISOR_ANTERIOR: 'Foto anterior', VISOR_SIGUIENTE: 'Foto siguiente', VISOR_FICHA: 'Ver ficha',
   CANDIDATO_PREGUNTA: '¿Lo volviste a ver? Tócalo para sumarlo como reencuentro',
   FONDO_FOTO: '#EADFCB',   // beige de la app detrás de las fotos (mismo tono que --papel2)
   ENCUADRE_PISTA: 'Arrastra para mover y pellizca para acercar o alejar (hasta ver la foto completa). Dos toques: volver al inicio.',
@@ -778,8 +788,10 @@ window.CONFIG = {
     { icono: 'navigation', titulo: 'Volver a encontrarlo en la calle',
       pasos: ['Abre su ficha y toca la flecha: el mapa de la app muestra el hallazgo, tu ubicación, la distancia y la dirección (por ejemplo, "120 m al noreste"). Nada sale de la app.',
               'En el mapa, el botón de caminar muestra lo que hay cerca de ti, ordenado por distancia.'] },
+    { icono: 'zoom-in-area', titulo: 'Explorar con la lupa',
+      texto: 'La lupa que flota en medio del mapa sirve para curiosear. Tócala y arrástrala sobre los pines: dentro se ve el mapa más de cerca y abajo aparecen las fotos de los hallazgos de esa zona. Toca una foto para verla en grande. Usa lo que el mapa ya cargó, así que no gasta datos de más. Ciérrala con la ✕.' },
     { icono: 'search', titulo: 'Buscar personas, colecciones, grupos y hallazgos',
-      texto: 'Toca la lupa del mapa o la de tu perfil. Elige la pestaña Personas, Colecciones, Grupos o Hallazgos y escribe un nombre. En Hallazgos también puedes buscar por colonia; al tocar uno, el mapa vuela hasta su pin. Con 1 o 2 letras se busca el nombre exacto; con 3 o más, los parecidos. En Colecciones aparecen las colecciones públicas de cualquier persona y puedes seguirlas. En Grupos aparecen los grupos públicos de colección: toca "Pedir unirme" y la creadora (o sus coadministradoras) te acepta. Los grupos privados y los de encuentro no aparecen.' },
+      texto: 'Toca la lupa de arriba del mapa o la de tu perfil. Elige la pestaña Personas, Colecciones, Grupos o Hallazgos y escribe un nombre. En Hallazgos también puedes buscar por colonia; al tocar uno, el mapa vuela hasta su pin. Con 1 o 2 letras se busca el nombre exacto; con 3 o más, los parecidos. En Colecciones aparecen las colecciones públicas de cualquier persona y puedes seguirlas. En Grupos aparecen los grupos públicos de colección: toca "Pedir unirme" y la creadora (o sus coadministradoras) te acepta. Los grupos privados y los de encuentro no aparecen.' },
     { icono: 'brand-whatsapp', titulo: 'Compartir',
       texto: 'En la ficha, el botón de WhatsApp crea una tarjeta con la foto de tu hallazgo para enviarla.' },
     { icono: 'mail-heart', titulo: 'Buzón',
@@ -1036,6 +1048,6 @@ window.CONFIG = {
     principal: 'Hacer punto principal', borrar_lo_mio: 'Borrar lo mío', votar_borrado: 'Proponer borrar el grupo', quitar_voto: 'Retirar mi voto',
     eliminar_inactivo: 'Eliminar por inactividad', refrescar: 'Actualizar', ver_en_mapa: 'Ver en el mapa', miembro: 'Opciones de esta persona',
     coadmin: 'Coadministradora', duena: 'Creó el grupo', dejar_compartir: 'Dejar de compartir', subir_ahora: 'Subir ahora',
-    ver_todo: 'Ver a todo el grupo', encuadrar: 'Encuadrar la foto', galeria_cat: 'Ver esta colección', anuncios: 'Anuncios a la comunidad', ausencia: 'No está', ausencia_ayuda: 'Ya no está en el lugar (solo estando ahí)', capa_encuentro: 'Ver el grupo en el mapa', salir_grupo_mapa: 'Salir del grupo en el mapa', col_mosaico: 'Ver todas las colecciones', aviso_rapido: 'Avisar a mi grupo', gps_estado: 'Precisión del GPS'
+    ver_todo: 'Ver a todo el grupo', encuadrar: 'Encuadrar la foto', galeria_cat: 'Ver esta colección', anuncios: 'Anuncios a la comunidad', ausencia: 'No está', ausencia_ayuda: 'Ya no está en el lugar (solo estando ahí)', capa_encuentro: 'Ver el grupo en el mapa', salir_grupo_mapa: 'Salir del grupo en el mapa', col_mosaico: 'Ver todas las colecciones', aviso_rapido: 'Avisar a mi grupo', gps_estado: 'Precisión del GPS', lupa: 'Explorar con la lupa', lupa_cerrar: 'Cerrar la lupa'
   }
 };
