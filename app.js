@@ -354,6 +354,11 @@ function supabaseApi() {
     eliminarGrupo: (gid) => sb.rpc('eliminar_grupo', { gid }).then(ok),
     // 1.9.8: premios, guardarropa y primeros pasos
     revisarPremios: () => sb.rpc('revisar_premios').then(ok),
+    ponerPortada: (coleccion, hallazgo) => sb.rpc('poner_portada', { coleccion, hallazgo }).then(ok),
+    ponerPortadaGrupo: (gid, hallazgo) => sb.rpc('poner_portada_grupo', { gid, hallazgo }).then(ok),
+    portadasGrupos: () => sb.rpc('portadas_grupos').then(ok),
+    portadasDe: (uid) => sb.from('categories').select('id, portada').eq('user_id', uid).then(ok),
+    portadasGruposIds: (ids) => (ids.length ? sb.from('groups').select('id, portada').in('id', ids).then(ok) : Promise.resolve([])),
     registrarErrorPremios: (detalle) => sb.rpc('registrar_error_premios', { detalle }).then(ok),
     premiosVistos: (claves) => sb.rpc('premios_vistos', { claves }).then(ok),
     misPremios: () => sb.from('premios_ganados').select('premio, ambito, ganado_at').order('ganado_at').then(ok),
@@ -387,8 +392,8 @@ function supabaseApi() {
       return on ? sb.from('follows').insert({ followee: uid }).then(ok)
                 : sb.from('follows').delete().match({ follower: me, followee: uid }).then(ok);
     },
-    myGroups: (uid) => sb.from('group_members').select('group_id, groups(*)').eq('user_id', uid).then(ok)
-      .then((r) => r.map((x) => x.groups).filter(Boolean).sort((a, b) => a.created_at.localeCompare(b.created_at))),
+    myGroups: (uid) => sb.from('group_members').select('group_id, coadmin, groups(*)').eq('user_id', uid).then(ok)
+      .then((r) => r.map((x) => (x.groups ? Object.assign({}, x.groups, { soy_coadmin: !!x.coadmin }) : null)).filter(Boolean).sort((a, b) => a.created_at.localeCompare(b.created_at))),
     getGroup: (gid) => sb.from('groups').select('*').eq('id', gid).maybeSingle().then(ok),
     groupMembers: (gid) => sb.from('group_members').select('user_id, joined_at, coadmin, profiles(name, avatar, avatar_color)').eq('group_id', gid).then(ok)
       .then((r) => r.map((m) => Object.assign({ user_id: m.user_id, coadmin: !!m.coadmin }, m.profiles || {}))),
@@ -1055,6 +1060,7 @@ function crearMapa() {
   let t; S.map.on('moveend', () => { clearTimeout(t); t = setTimeout(() => { cargarPines(); guardarVistaMapa(); }, 250); });
   // el círculo de un montón se cierra al mover o acercar el mapa, o al tocar un lugar vacío
   S.map.on('movestart zoomstart click', cerrarAbanico);
+  pintarOjo(); arrastreOjo();
   // 2.0.8: se abre donde se dejó el mapa; si el teléfono ya dio permiso, se centra en tu ubicación sin preguntar
   const vista = leerVistaMapa();
   if (vista) S.map.setView([Math.max(-85, Math.min(85, vista.lat)), Math.max(-180, Math.min(180, vista.lng))], Math.max(zoomMundo(), vista.z));
@@ -1486,7 +1492,7 @@ function burbuja(g) {
   const med = top ? `<svg class="burbuja-med" viewBox="${corona ? '-14 -25 28 59' : '-14 -14 28 48'}" width="18" height="${corona ? 38 : 31}" aria-hidden="true">${medallaTop(top, 0, 0, corona)}</svg>` : '';
   const tip = esc(C.BURBUJA_TEXTO.replace('{n}', g.length));
   return { lat, lng, icon: L.divIcon({ className: '', iconSize: [d, d], iconAnchor: [d / 2, d / 2],
-    html: `<div class="burbuja" style="--c:${color};width:${d}px;height:${d}px" role="button" aria-label="${tip}">${g.length}${med}</div>` }) };
+    html: `<div class="burbuja-mapa" style="--c:${color};width:${d}px;height:${d}px" role="button" aria-label="${tip}">${g.length}${med}</div>` }) };
 }
 function pintarPines(lista) {
   if (!S.map || !S.capa) return;
@@ -1552,6 +1558,7 @@ let LU = null;
 function abrirLupa() {
   const scr = $('#scr-map'); if (!scr || !S.map || S.grupo || LU) return;
   const btn = $('#lupa-flota', scr); if (btn) btn.hidden = true;
+  const ori = $('#ojo-orilla', scr); if (ori) ori.classList.add('on');
   const lente = document.createElement('div'); lente.className = 'lupa-lente'; lente.setAttribute('role', 'slider');
   lente.setAttribute('aria-label', C.LUPA_LENTE); lente.tabIndex = 0;
   lente.innerHTML = '<div class="lupa-vista" id="lupa-vista"></div><span class="lupa-mango" aria-hidden="true"></span>';
@@ -1579,12 +1586,53 @@ function abrirLupa() {
   ['click', 'dblclick', 'wheel', 'touchstart'].forEach((t) => lente.addEventListener(t, (ev) => ev.stopPropagation(), { passive: true }));
   lente.focus({ preventScroll: true });
 }
+// 2.0.11: el ojo explorador flota en medio del mapa; si lo arrastras a la ranura de la orilla (arriba de ubicar y caminar)
+// se queda ahí como un botón quieto, y el teléfono lo recuerda. Desde la orilla se puede arrastrar de regreso al mapa.
+let ojoArrastrado = false, ojoToque = null;
+const ojoEnOrilla = () => { try { return localStorage.getItem('cg-ojo-orilla') === '1'; } catch (e) { return false; } };
+function guardarOjo(si) { try { if (si) localStorage.setItem('cg-ojo-orilla', '1'); else localStorage.removeItem('cg-ojo-orilla'); } catch (e) { /* sin almacenamiento: dura esta visita */ } S.ojoOrilla = si; pintarOjo(); }
+function pintarOjo() {
+  const f = $('#lupa-flota'), o = $('#ojo-orilla'); if (!f || !o) return;
+  const orilla = S.ojoOrilla != null ? S.ojoOrilla : ojoEnOrilla();
+  o.classList.remove('on');
+  f.hidden = orilla || !!LU; o.hidden = !orilla;
+  f.style.transform = '';
+}
+function arrastreOjo() {
+  const f = $('#lupa-flota'), o = $('#ojo-orilla'), ranura = $('#ojo-ranura'); if (!f || !o || f.dataset.listo) return;
+  f.dataset.listo = '1';
+  const cerca = (ev) => { const r = ranura.getBoundingClientRect(); return Math.hypot(ev.clientX - (r.left + r.width / 2), ev.clientY - (r.top + r.height / 2)) < 64; };
+  const preparar = (el, desdeOrilla) => {
+    let ini = null, mov = false, d = 0;
+    el.addEventListener('pointerdown', (ev) => { ini = { x: ev.clientX, y: ev.clientY }; mov = false; d = 0; el.setPointerCapture(ev.pointerId); });
+    el.addEventListener('pointermove', (ev) => {
+      if (!ini) return;
+      const dx = ev.clientX - ini.x, dy = ev.clientY - ini.y;
+      if (!mov && Math.hypot(dx, dy) < 10) return;
+      if (!mov) { mov = true; el.classList.add('arrastrando'); if (!desdeOrilla) ranura.hidden = false; }
+      el.style.transform = `translate(${dx}px,${dy}px)`; d = Math.hypot(dx, dy);
+      if (!desdeOrilla) ranura.classList.toggle('cerca', cerca(ev));
+    });
+    const soltar = (ev) => {
+      if (!ini) return; const fue = mov; ini = null; mov = false;
+      const enRanura = !desdeOrilla && fue && cerca(ev);   // antes de esconder la ranura
+      el.classList.remove('arrastrando'); ranura.hidden = true; ranura.classList.remove('cerca');
+      if (!fue) return;
+      ojoArrastrado = true; setTimeout(() => { ojoArrastrado = false; }, 400);   // que el soltar no cuente como toque
+      if (enRanura) return guardarOjo(true);
+      if (desdeOrilla && d > 80) return guardarOjo(false);   // sacarlo de la orilla lo regresa al centro
+      el.style.transform = '';
+    };
+    el.addEventListener('pointerup', soltar); el.addEventListener('pointercancel', soltar);
+  };
+  preparar(f, false); preparar(o, true);
+}
 function cerrarLupa() {
   if (!LU) return;
   if (LU.alMover && S.map) S.map.off('move', LU.alMover);
   if (LU.vista) LU.vista.remove();
   LU.lente.remove(); LU.tira.remove(); LU = null;
-  const btn = $('#lupa-flota'); if (btn) btn.hidden = false;
+  pintarOjo();
 }
 function radioLupa() { return LU ? LU.lente.offsetWidth / 2 : 0; }
 function moverLupa(x, y, pintar) {
@@ -1670,8 +1718,8 @@ function pintarApp() {
         <div class="map-fila2"><span class="grupo-ib" id="filtros-fijos">${filtrosFijos()}</span>
           <span class="grupo-ib">${ib('buscar_mapa', 'search', 'buscar_personas', '', 'sm')}${ib('tabla', 'trophy', 'tabla', '', 'sm')}${ib('avisos', 'mail-heart', 'avisos', 'data-campana', 'sm')}<span id="atajo-ayuda" class="atajo-ayuda">${gruposEncuentro().length ? botonAyuda() : ''}</span>${ib('dudas', 'help', 'dudas', '', 'sm')}</span></div>
       </div>
-      <div class="map-side">${ib('ubicar', 'current-location', 'ubicar')}${ib('cerca', 'walk', 'cerca')}</div>
-      <button class="lupa-flota" id="lupa-flota" data-act="lupa" data-tip="${esc(C.AYUDA.lupa)}" aria-label="${esc(C.AYUDA.lupa)}"><span class="lupa-brillo" aria-hidden="true"></span><svg viewBox="0 0 24 24" fill="none" stroke="#2E2A26" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l5.5 5.5"/><path d="M7.5 8.2a3 3 0 0 1 2.6-1.6" stroke="#D9A21B"/></svg></button>
+      <div class="map-side"><span class="ojo-ranura" id="ojo-ranura" hidden aria-hidden="true"></span><button class="ib ojo-orilla" id="ojo-orilla" data-act="lupa" data-tip="${esc(C.AYUDA.lupa)}" aria-label="${esc(C.AYUDA.lupa)}" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#2E2A26" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="13" r="2.8"/><path d="M19.5 1.8v4.4M17.3 4h4.4" stroke="#D9A21B"/></svg></button>${ib('ubicar', 'current-location', 'ubicar')}${ib('cerca', 'walk', 'cerca')}</div>
+      <button class="lupa-flota" id="lupa-flota" data-act="lupa" data-tip="${esc(C.AYUDA.lupa)}" aria-label="${esc(C.AYUDA.lupa)}"><span class="lupa-brillo" aria-hidden="true"></span><svg viewBox="0 0 24 24" fill="none" stroke="#2E2A26" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="13" r="2.8"/><path d="M19.5 1.8v4.4M17.3 4h4.4" stroke="#D9A21B"/></svg></button>
       <div class="panel-grupo" id="panel-grupo" hidden></div>
       <div id="guia-punto" class="guia-punto" hidden></div>
       <div id="instalar-franja" class="instalar-franja" hidden><button class="row grow" data-act="instalar" style="text-align:left">${ic('device-mobile')}<span class="grow">${esc(C.INSTALAR_FRANJA)}</span></button>${ib('instalar_no', 'x', 'cerrar', '', 'sm ghost')}</div>
@@ -1888,11 +1936,13 @@ function filaColecciones(total, cuenta) {
     ? `<div class="col-fila abierta">${mosaico}${todas(true)}${S.cats.map((c) => `<button type="button" class="chip cc ico ${sel === c.id ? 'on' : ''}" style="--c:${okColor(c.color)}" data-act="colcat" data-v="${c.id}" data-tip="${esc(c.name)}" aria-label="${esc(c.name)}">${ic(c.icon)}</button>`).join('')}</div>`
     : `<div class="col-fila">${mosaico}<div class="chips una-fila">${todas(false)}${S.cats.map((c) => chipColor('colcat', c.id, c.name, c.icon, c.color, sel === c.id)).join('')}</div></div>`;
   return `${fila}<div class="row between col-total-fila"><div class="tiny col-total">${esc(cat ? cat.name : C.COL_TODAS)} · ${cat ? cuenta(cat.id) : total} ${esc(C.COL_HALLAZGOS)}</div>
-    ${total ? ib('descargar_fichas', 'download', C.PDF_TITULO, `data-tipo="coleccion" data-id="${sel || ''}"`, 'sm') : ''}</div>`;
+    <span class="row" style="gap:8px">${cat && sel !== SIN_COL && cuenta(cat.id) ? ib('portada_elegir', 'photo-star', C.PORTADA_ELEGIR, `data-tipo="coleccion" data-id="${cat.id}"`, 'sm') : ''}
+    ${total ? ib('descargar_fichas', 'download', C.PDF_TITULO, `data-tipo="coleccion" data-id="${sel || ''}"`, 'sm') : ''}</span></div>`;
 }
 // "rapido": al elegir una colección o abrir el mosaico se usa lo ya cargado, sin volver a pedirlo ni parpadear
 async function pintarColeccion(rapido) {
   const scr = $('#scr');
+  if (!rapido) S.portadasGrupos = null;   // al entrar a la pestaña se piden de nuevo
   const arriba = rapido ? scr.scrollTop : 0;
   if (!(rapido && S.colMias)) scr.innerHTML = `<div class="empty"><span class="spin">${ic('loader-2')}</span></div>`;
   try {
@@ -1914,24 +1964,88 @@ async function pintarColeccion(rapido) {
       ${contenido}
       <div class="sec"><div class="row between"><h3 class="row">${ic('users')} Grupos</h3>
         <span class="row"><span class="tiny" data-tip="Grupos que creaste">${gruposCreados()} / ${maxGrupos()}</span>${ib('grupo_nuevo', 'plus', 'grupo_nuevo')}</span></div>
-        <div class="list" style="margin-top:10px">${S.groups.map((g) => esEncuentro(g)
+        ${portadasGruposHTML()}
+        <div class="list" style="margin-top:10px">${S.groups.filter((g) => esEncuentro(g) || !S.portadasGrupos).map((g) => esEncuentro(g)
           // Grupo de encuentro: el nombre abre el grupo; el botón de ayuda abre el aviso rápido con ese grupo
           ? `<div class="li grupo-enc"><button class="row grow" data-act="grupo" data-id="${g.id}" style="text-align:left;min-width:0">
               <span class="avatar" style="background:${okColor(g.color)}">${ic(g.icon)}</span><b class="grow">${esc(g.name)}</b></button>${botonAyuda(`data-id="${g.id}"`)}</div>`
           : `<button class="li" data-act="grupo" data-id="${g.id}" style="text-align:left">
           <span class="avatar" style="background:${okColor(g.color)}">${ic(g.icon)}</span><b class="grow">${esc(g.name)}</b>
           <span class="muted" data-tip="${esc(g.is_public ? C.AYUDA.grupo_publico : C.AYUDA.grupo_privado)}">${ic(g.is_public ? 'world' : 'lock')}</span></button>`).join('')
-          || `<p class="muted">Crea un grupo para coleccionar con tus amigos en el mismo mapa.</p>`}</div></div>`;
+          || (S.groups.length ? '' : `<p class="muted">Crea un grupo para coleccionar con tus amigos en el mismo mapa.</p>`)}</div></div>`;
+    if (!S.portadasGrupos && S.groups.some((g) => !esEncuentro(g))) cargarPortadasGrupos();
     if (rapido) scr.scrollTop = arriba;
   } catch (e) { fallo(e); }
 }
 // 2.0.8: "Todas" muestra una portada por colección (sus 4 fotos más recientes); al tocarla se abre, igual que su chip
 const SIN_COL = '?';
 const recientes = (l) => l.slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+// 2.0.11: "Elegir portada": botón junto al de descargar al abrir una colección (tuya) o un grupo (dueña o coadmins).
+// Abre una hoja con las fotos; tocar una la deja como portada. "Usar la más reciente" quita la elección.
+function hojaPortada(tipo, id) {
+  const D = { tipo, id, lista: null };
+  const destino = () => (tipo === 'grupo' ? miGrupo(id) : S.cats.find((c) => c.id === id));
+  const render = () => {
+    const d = destino(); if (!d) return cabeza('') + `<div class="empty">${ic('alert-triangle')}</div>`;
+    const conFoto = (D.lista || []).filter((x) => x.thumb || x.photo), actual = fotoPortada(conFoto, d.portada);
+    return `${cabeza(`${ic('photo-star')} ${esc(C.PORTADA_ELEGIR)}`)}
+      <p class="tiny" style="margin:0 0 10px">${esc(C.PORTADA_TEXTO.replace('{c}', d.name))}</p>
+      ${d.portada ? `<button class="btn alt sm" data-act="portada_poner" data-id="" style="margin-bottom:12px">${ic('clock')} ${esc(C.PORTADA_RECIENTE)}</button>` : ''}
+      ${D.lista === null ? `<div class="empty"><span class="spin">${ic('loader-2')}</span></div>`
+        : conFoto.length ? `<div class="grid">${recientes(conFoto).map((x) => `<button type="button" class="tile elegir-portada ${actual && actual.id === x.id ? 'es' : ''}" data-act="portada_poner" data-id="${x.id}" aria-pressed="${!!(actual && actual.id === x.id)}" aria-label="${esc(x.name)}">
+            <img src="${foto(x, true)}" alt="" loading="lazy">${actual && actual.id === x.id ? `<span class="marca-portada">${ic('photo-star')} ${esc(C.PORTADA_ES)}</span>` : ''}</button>`).join('')}</div>`
+        : `<div class="empty">${ic('photo')}<p>${esc(C.GALERIA_VACIA)}</p></div>`}`;
+  };
+  abrirHoja(render, (r) => { r._portada = D; }, 'portada');
+  const hoja = hojaArriba(); if (hoja) hoja.datos = D;
+  (async () => {
+    try { D.lista = tipo === 'grupo' ? guarda(await api.groupCards(id)) : (S.colMias || guarda(await api.userCards(S.user.id))).filter((x) => x.category_id === id && !x.group_id); }
+    catch (e) { D.lista = []; fallo(e); }
+    if (hojaArriba() === hoja) dibujarHoja();
+  })();
+}
+async function ponerPortadaDesde(b) {
+  const hoja = hojaArriba(), D = hoja && hoja.datos; if (!D || !D.tipo) return;
+  const nueva = b.dataset.id || null;
+  ocupado(b, true);
+  try {
+    if (D.tipo === 'grupo') { await api.ponerPortadaGrupo(D.id, nueva); S.groups = S.groups.map((g) => (g.id === D.id ? Object.assign({}, g, { portada: nueva }) : g)); }
+    else { await api.ponerPortada(D.id, nueva); S.cats = S.cats.map((x) => (x.id === D.id ? Object.assign({}, x, { portada: nueva }) : x)); }
+  } catch (e) { ocupado(b, false); return fallo(e); }
+  S.portadasGrupos = null;
+  const d = D.tipo === 'grupo' ? miGrupo(D.id) : S.cats.find((c) => c.id === D.id);
+  aviso((nueva ? C.PORTADA_PUESTA : C.PORTADA_QUITADA).replace('{c}', d ? d.name : ''), 'photo-star');
+  cerrarHoja();
+  if (S.tab === 'coleccion') pintarColeccion(true);
+}
+// 2.0.11: los grupos (no de encuentro) también se ven como portadas en la pestaña Colección
+let pidiendoPortadasG = false;
+async function cargarPortadasGrupos() {
+  if (pidiendoPortadasG) return; pidiendoPortadasG = true;
+  try { const l = await api.portadasGrupos(); S.portadasGrupos = new Map((l || []).map((x) => [x.group_id, x])); }
+  catch (e) { S.portadasGrupos = new Map(); }
+  pidiendoPortadasG = false;
+  if (S.tab === 'coleccion') pintarColeccion(true);
+}
+function portadasGruposHTML() {
+  if (!S.portadasGrupos) return '';
+  const gs = S.groups.filter((g) => !esEncuentro(g)); if (!gs.length) return '';
+  return `<div class="portadas" style="margin-top:10px">${gs.map((g) => {
+    const x = S.portadasGrupos.get(g.id) || {}, n = x.total || 0, img = x.thumb || x.photo;
+    return `<button type="button" class="col-portada" data-act="grupo" data-id="${g.id}" aria-label="${esc(g.name)}">
+      <span class="portada una">${img ? `<img src="${api.photoUrl(img)}" alt="" loading="lazy">` : `<span class="portada-ic">${ic(g.icon)}</span>`}</span>
+      <span class="row" style="gap:6px;min-width:0">${catBadge(g.name, g.icon, g.color)}<span class="muted" data-tip="${esc(g.is_public ? C.AYUDA.grupo_publico : C.AYUDA.grupo_privado)}">${ic(g.is_public ? 'world' : 'lock')}</span></span>
+      <span class="tiny">${n} ${n === 1 ? 'hallazgo' : 'hallazgos'}</span></button>`; }).join('')}</div>`;
+}
+// 2.0.11: la portada es UNA foto: la que eligió la persona (o la administración del grupo); si no eligió, la más reciente
+function fotoPortada(lista, elegida) {
+  const conFoto = (lista || []).filter((x) => x.thumb || x.photo);
+  return (elegida && conFoto.find((x) => x.id === elegida)) || recientes(conFoto)[0] || null;
+}
 function portadaHTML(c, lista, attrs) {
-  const fotos = recientes(lista).filter((x) => x.thumb || x.photo), ver = fotos.length >= 4 ? fotos.slice(0, 4) : fotos.slice(0, 1);
+  const p = fotoPortada(lista, c.portada);
   return `<button type="button" class="col-portada" ${attrs} aria-label="${esc(c.name)}">
-    <span class="portada ${ver.length < 4 ? 'una' : ''}">${ver.map((x) => `<img src="${foto(x, true)}" alt="" loading="lazy">`).join('') || `<span class="portada-ic">${ic(c.icon)}</span>`}</span>
+    <span class="portada una">${p ? `<img src="${foto(p, true)}" alt="" loading="lazy">` : `<span class="portada-ic">${ic(c.icon)}</span>`}</span>
     ${catBadge(c.name, c.icon, c.color)}<span class="tiny">${lista.length} ${lista.length === 1 ? 'hallazgo' : 'hallazgos'}</span></button>`;
 }
 function portadasColeccion(propias, sinCol) {
@@ -2177,10 +2291,21 @@ function perfilHTML(p, st, propio, tarjetas, o = {}) {
       <p class="tiny">Collector Go · v${esc(C.VERSION)}</p></div>` : ''}`;
 }
 let ultimaPersona = null;
+const PORTADAS_AJENAS = new Map();   // id de colección o grupo → hallazgo elegido como portada
+// 2.0.10: el aviso de "¿Colocaste la ubicación…?" solo sale si otra persona marcó "No está" y todavía no lo revisas
+// ("La ubicación es correcta" o "Listo" lo quitan). Si la lista aún no se ha cargado, se pide y se vuelve a dibujar la ficha.
+let pidiendoRevisar = false;
+function porRevisar(fid) {
+  if (!S.pinesRevisar) {
+    if (!pidiendoRevisar) { pidiendoRevisar = true; pintarPinesRevisar().finally(() => { pidiendoRevisar = false; if (S.pinesRevisar && hojaArriba()) dibujarHoja(); }); }
+    return false;
+  }
+  return S.pinesRevisar.some((x) => x.find_id === fid && x.nuevas > 0);
+}
 // 2.0.8: "Tus pines tienen novedades": alguien fue a buscar un pin tuyo y no lo encontró, o te propuso otro lugar.
 // "Listo" lo saca de la lista (no le quita lo opaco) y deja sus propuestas como "Dejarlo", sin avisar a nadie.
 async function pintarPinesRevisar() {
-  let l; try { l = await api.pinesPorRevisar(); } catch (e) { return; }
+  let l; try { l = await api.pinesPorRevisar(); } catch (e) { if (!S.pinesRevisar) S.pinesRevisar = []; return; }
   S.pinesRevisar = l || [];
   const box = $('#pines-revisar'); if (!box) return;
   box.innerHTML = S.pinesRevisar.length ? `<button class="banner revisar" data-act="pines_revisar">${ic(C.REVISAR_ICONO)}<span class="grow">${esc(C.REVISAR_LINEA.replace('{n}', S.pinesRevisar.length))}</span>${ic('chevron-right')}</button>` : '';
@@ -2205,7 +2330,7 @@ async function revisarListo(b) {
   S.pinesRevisar = (S.pinesRevisar || []).filter((x) => x.find_id !== fid);
   S.avisos = (S.avisos || []).filter((a) => !(a.kind === 'propuesta' && a.find_id === fid)); pintarCampana();
   pintarPinesRevisar();
-  const top = hojaArriba(); if (top && top.tipo === 'pines_revisar') dibujarHoja();
+  if (hojaArriba()) dibujarHoja();   // la lista de novedades o la ficha abierta
   aviso(C.REVISAR_LISTO_AVISO, 'check');
 }
 // "Ver dónde lo vieron": el pin y los lugares propuestos en un mapa pequeño, con Mover / Dejarlo para cada uno
@@ -2258,10 +2383,10 @@ async function pintarFavoritosPerfil() {
   let l; try { l = guarda(await api.misFavoritos()); } catch (e) { return; }
   S.favoritos = l;
   const box = $('#sec-favoritos'); if (!box) return;
-  const fotos = l.filter((c) => c.thumb || c.photo), ver = fotos.length >= 4 ? fotos.slice(0, 4) : fotos.slice(0, 1);
+  const p = fotoPortada(l, null);
   box.innerHTML = `<h3>${ic('bookmark')} ${esc(C.FAVORITOS)}</h3>${l.length
     ? `<div class="colecciones-persona"><button class="col-portada" data-act="favoritos_ver" aria-label="${esc(C.FAVORITOS)}">
-        <span class="portada ${ver.length < 4 ? 'una' : ''}">${ver.map((c) => `<img src="${foto(c, true)}" alt="" loading="lazy">`).join('') || '<span></span>'}</span>
+        <span class="portada una">${p ? `<img src="${foto(p, true)}" alt="" loading="lazy">` : '<span></span>'}</span>
         <span class="tiny">${l.length} ${l.length === 1 ? 'hallazgo' : 'hallazgos'}</span></button></div>`
     : `<p class="tiny" style="margin:0">${esc(C.FAVORITOS_VACIO)}</p>`}`;
 }
@@ -2323,10 +2448,10 @@ function coleccionesPersona(p, st, cards) {
   ultimaPersona = { uid: p.id, cards };
   if (!cols.length) return '';
   return `<div class="sec"><h3>${ic('cards')} ${esc(C.PERFIL_COLECCIONES)}</h3><div class="colecciones-persona">${cols.map(({ c, n, fotos, grupo, sinCol }) => {
-    const ver = fotos.length >= 4 ? fotos.slice(0, 4) : fotos.slice(0, 1);
+    const pf = fotoPortada(fotos, (PORTADAS_AJENAS.get(c.id)) || null);
     const destino = grupo ? `data-act="grupo" data-id="${c.id}"` : sinCol ? `data-act="persona_sin_col" data-id="${p.id}"` : `data-act="galeria_cat" data-id="${p.id}" data-cat="${c.id}"`;
     return `<button class="col-portada" ${destino} aria-label="${esc(c.name)}">
-      <span class="portada ${ver.length < 4 ? 'una' : ''}">${ver.map((x) => `<img src="${foto(x, true)}" alt="" loading="lazy">`).join('') || '<span></span>'}</span>
+      <span class="portada una">${pf ? `<img src="${foto(pf, true)}" alt="" loading="lazy">` : '<span></span>'}</span>
       ${catBadge(c.name, c.icon, c.color)}<span class="tiny">${n} ${n === 1 ? 'hallazgo' : 'hallazgos'}</span></button>`; }).join('')}</div></div>`;
 }
 async function pintarPerfil() {
@@ -2359,6 +2484,10 @@ async function abrirPerfil(uid) {
       const [p, st, cards, comparte, puedeChat, amistad] = await Promise.all([api.getProfile(uid), api.stats(uid), api.userCards(uid),
         api.comparteGrupo(uid).catch(() => null), api.puedoEscribir(uid).catch(() => false), api.estadoAmistad(uid).catch(() => null)]);
       if (!p) { cerrarHoja(); return aviso('Perfil no disponible', 'alert-triangle'); }
+      // 2.0.11: las portadas que eligió (sus colecciones y los grupos que se ven en su perfil)
+      const gids = [...new Set((cards || []).filter((x) => x.group_id).map((x) => x.group_id))];
+      const [pc, pg] = await Promise.all([api.portadasDe(uid).catch(() => []), api.portadasGruposIds(gids).catch(() => [])]);
+      [...(pc || []), ...(pg || [])].forEach((x) => { if (x.portada) PORTADAS_AJENAS.set(x.id, x.portada); else PORTADAS_AJENAS.delete(x.id); });
       Object.assign(datos, { p, st, cards: guarda(cards), comparte, puedeChat, amistad }); if (hojaArriba() && hojaArriba().tipo === 'perfil') dibujarHoja();
       cargarPinPerfil(p);
     } catch (e) { fallo(e); }
@@ -2514,8 +2643,9 @@ function fichaHTML(c, H) {
     ${esAproximada({ acc: c.accuracy }) ? `<button class="linkbtn tiny" data-act="info_precision" data-acc="${c.accuracy}" style="padding:0;color:var(--tinta2)">${ic('alert-triangle')} Ubicación aproximada ±${metros(c.accuracy)}</button>` : ''}
     ${!c.is_private || propio ? `<div class="ficha-reacts" style="margin:12px 0 8px">${reaccionesHTML(c)}</div>` : ''}
     ${atenuado(c) ? `<p class="tiny ausencia-tenue">${ic('map-pin-off')} ${esc(C.AUSENCIA_TENUE)}</p>` : ''}
-    ${atenuado(c) && c.user_id === S.user.id ? `<div class="ausencia-autora"><p class="tiny">${esc(C.AUSENCIA_AUTORA)}</p>
-      <button class="btn alt sm" data-act="editar_lugar" data-id="${c.id}">${ic('map-pin')} ${esc(C.AUSENCIA_EDITAR)}</button></div>` : ''}
+    ${atenuado(c) && c.user_id === S.user.id && porRevisar(c.id) ? `<div class="ausencia-autora"><p class="tiny">${esc(C.AUSENCIA_AUTORA)}</p>
+      <div class="row wrap" style="gap:8px"><button class="btn alt sm" data-act="editar_lugar" data-id="${c.id}">${ic('map-pin')} ${esc(C.AUSENCIA_EDITAR)}</button>
+      <button class="btn alt sm" data-act="revisar_listo" data-id="${c.id}">${ic('check')} ${esc(C.AUSENCIA_CORRECTA)}</button></div></div>` : ''}
     <div class="row wrap ficha-botones ${H.destello ? 'destello' : ''}">
       ${enMapa(c) ? ib('ir_al_punto', 'navigation', 'ir_al_punto', `data-id="${c.id}"`, 'on') : ''}
       ${compartible(c) ? ib('whatsapp', 'brand-whatsapp', 'whatsapp', `data-id="${c.id}"`) : ''}
@@ -3704,7 +3834,7 @@ async function guardarCategoria(btn, id) {
 }
 
 /* Grupos */
-async function recargarGrupos() { S.groups = await api.myGroups(S.user.id); pintarAtajoMapa(); revisarGrupoMapa(); revisarCompartir(); guardarArranque(S.user.id); }
+async function recargarGrupos() { S.groups = await api.myGroups(S.user.id); S.portadasGrupos = null; pintarAtajoMapa(); revisarGrupoMapa(); revisarCompartir(); guardarArranque(S.user.id); }
 // Si el grupo con el que compartes ya no es tuyo (se borró o saliste), ya no hay a quién enviarle la ubicación
 function revisarCompartir() { if (S.comparte && !miGrupo(S.comparte.gid)) pararCompartir(false); }
 const gruposCreados = () => S.groups.filter((g) => g.owner === S.user.id).length;
@@ -3737,6 +3867,7 @@ function abrirGrupo(gid) {
         ${ib('ver_grupo_mapa', 'map-2', 'ver_mapa', `data-id="${g.id}"`)}
         ${ib('tabla_grupo', 'trophy', 'tabla', `data-id="${g.id}"`)}
         ${soyMiembro ? ib('descargar_fichas', 'download', C.PDF_TITULO, `data-tipo="grupo" data-id="${g.id}"`) : ''}
+        ${soyAdmin && soyMiembro && (D.cards || []).some((x) => x.thumb || x.photo) ? ib('portada_elegir', 'photo-star', C.PORTADA_ELEGIR, `data-tipo="grupo" data-id="${g.id}"`) : ''}
         ${soyMiembro && g.tipo !== 'encuentro' && (D.cards || []).some((x) => x.user_id === S.user.id) ? ib('mover_mis_hallazgos', 'folder-symlink', C.MOVER_TODOS, `data-id="${g.id}"`) : ''}
         ${soyDuena ? ib('editar_grupo', 'pencil', 'editar', `data-id="${g.id}"`) : ''}
         ${g.is_public && !soyMiembro ? (() => { const m = S.mutes.find((x) => x.target_group === g.id);
@@ -5429,8 +5560,9 @@ function filaAviso(a) {
       ${caraAviso(a)}<div class="grow" style="min-width:0"><div>${marcaAdmin(a)}${ic(iconoAviso(a))} ${esc(textoAviso(a))}</div><div class="tiny">${esc(hace(a.at))}</div></div>
       ${a.thumb && a.find_id ? `<img class="thumb" src="${api.photoUrl(a.thumb)}" alt="">` : ''}</button>
     ${seguirVuelta ? `<button class="btn sm" data-act="seguir" data-id="${a.actor_id}">${ic('user-plus')} ${esc(C.AYUDA.seguir_vuelta)}</button>` : ''}
-    ${a.kind === 'ausencia' && a.find_id ? `<div class="ausencia-autora"><p class="tiny">${esc(C.AUSENCIA_AUTORA)}</p>
-      <button class="btn alt sm" data-act="editar_lugar" data-id="${a.find_id}">${ic('map-pin')} ${esc(C.AUSENCIA_EDITAR)}</button></div>` : ''}
+    ${a.kind === 'ausencia' && a.find_id && porRevisar(a.find_id) ? `<div class="ausencia-autora"><p class="tiny">${esc(C.AUSENCIA_AUTORA)}</p>
+      <div class="row wrap" style="gap:8px"><button class="btn alt sm" data-act="editar_lugar" data-id="${a.find_id}">${ic('map-pin')} ${esc(C.AUSENCIA_EDITAR)}</button>
+      <button class="btn alt sm" data-act="revisar_listo" data-id="${a.find_id}">${ic('check')} ${esc(C.AUSENCIA_CORRECTA)}</button></div></div>` : ''}
     ${a.kind === 'amistad' ? `<div class="row invit-botones">
       <button class="btn sm" data-act="amistad_aceptar" data-id="${a.actor_id}">${ic('user-check')} ${esc(C.AMISTAD_ACEPTAR)}</button>
       <button class="btn alt sm" data-act="amistad_rechazar" data-id="${a.actor_id}">${ic('x')} ${esc(C.INVITACION_RECHAZAR)}</button></div>` : ''}
@@ -5554,7 +5686,7 @@ function hojaChat(uid) {
 }
 function listaChatHTML(D) {
   if (D.msgs === null) return `<div class="empty"><span class="spin">${ic('loader-2')}</span></div>`;
-  return D.msgs.length ? D.msgs.map((m) => `<div class="burbuja ${m.sender === S.user.id ? 'mia' : ''}">${m.body ? `<p>${esc(m.body)}</p>` : ''}${m.find_id || m.con_ficha ? fichaChatHTML(m) : ''}<span class="tiny">${esc(hace(m.created_at))}</span></div>`).join('')
+  return D.msgs.length ? D.msgs.map((m) => `<div class="msj ${m.sender === S.user.id ? 'mia' : ''}">${m.body ? `<p>${esc(m.body)}</p>` : ''}${m.find_id || m.con_ficha ? fichaChatHTML(m) : ''}<span class="tiny">${esc(hace(m.created_at))}</span></div>`).join('')
     : `<p class="muted" style="text-align:center">${esc(C.CHAT_VACIO)}</p>`;
 }
 
@@ -6255,8 +6387,16 @@ const ACCIONES = {
   ficha: (b) => abrirFicha(b.dataset.id, b.dataset.s ? { foto: b.dataset.s } : null),
   visor: (b) => abrirVisor(b.dataset.v, b.dataset.id),
   visor_cerrar: () => cerrarVisor(),
+  portada_elegir: (b) => hojaPortada(b.dataset.tipo, b.dataset.id),
+  portada_poner: (b) => ponerPortadaDesde(b),
   grupo_miembros: (b) => { const id = b.dataset.id; if (S.miembrosAbiertos.has(id)) S.miembrosAbiertos.delete(id); else S.miembrosAbiertos.add(id); dibujarHoja(); },
-  lupa: () => abrirLupa(),
+  // un toque abre la lente; dos toques seguidos guardan el ojo en la orilla (o, desde la orilla, lo regresan al centro)
+  lupa: (b) => {
+    if (ojoArrastrado) return;
+    if (LU) return abrirLupa();
+    if (ojoToque) { clearTimeout(ojoToque); ojoToque = null; return guardarOjo(b.id !== 'ojo-orilla'); }
+    ojoToque = setTimeout(() => { ojoToque = null; abrirLupa(); }, 280);
+  },
   lupa_cerrar: () => cerrarLupa(),
   visor_ir: (b) => VZ && irVisor(VZ.i + (+b.dataset.d)),
   visor_a: (b) => irVisor(+b.dataset.i),
@@ -7293,7 +7433,7 @@ async function iniciar() {
   try { const u = await api.session(); if (u) arrancar(u); else if (!S.user) pantallaSinCuenta(); }
   catch (e) { fallo(e); pantallaSinCuenta(); }
 }
-window.__CG__ = { ACCIONES, S, R, cargarCalifs, ARTE, logros, motivoPremio, tablaGeneral, agrupar, pintarPines, hojaChats, cargarPrimeros, tarjeta, novedades, revisarPremios, cargarTop, cargarSigoCols, hojaGuardarropa, pasosHTML, pinIcono, capasAdorno, recortarVacio, protegerFotosAntiguas, tipoInstalacion,
+window.__CG__ = { ACCIONES, S, R, pintarColeccion, cargarCalifs, ARTE, logros, motivoPremio, tablaGeneral, agrupar, pintarPines, hojaChats, cargarPrimeros, tarjeta, novedades, revisarPremios, cargarTop, cargarSigoCols, hojaGuardarropa, pasosHTML, pinIcono, capasAdorno, recortarVacio, protegerFotosAntiguas, tipoInstalacion,
   subirPendientes, contarPendientes, BDP, encuentroActual, textoAviso, salirGrupo, fotoMuro, textoWhatsAppEstado, abrirEncuentro, pararCompartir, R, dibujarHoja, recargarGrupos, arrancar, crearPDF, ordenarFichas,
   versionNueva: (w) => { trabajadorEsperando = w; pintarVersionNueva(); } };
 iniciar();

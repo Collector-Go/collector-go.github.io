@@ -3,7 +3,7 @@
    Casi todos los cambios se hacen aquí, sin tocar app.js.
    ===================================================================== */
 window.CONFIG = {
-  VERSION: '2.0.10',
+  VERSION: '2.0.11',
 
   // Datos de tu proyecto de Supabase (Settings → API). Son públicos por
   // diseño: la seguridad la dan las reglas de la base de datos.
@@ -362,7 +362,7 @@ window.CONFIG = {
   AUSENCIA_TENUE: 'Alguien dice que ya no está',
   // Texto de Laura para quien registró el hallazgo (se suma al aviso de "No está")
   AUSENCIA_AUTORA: '¿Colocaste la ubicación de tu hallazgo en el lugar equivocado? Puedes editarlo ahora. Si cambió su estatus debido al paso del tiempo, te recomendamos dejar su fantasma en el lugar donde existió.',
-  AUSENCIA_EDITAR: 'Editar ubicación',
+  AUSENCIA_EDITAR: 'Editar ubicación', AUSENCIA_CORRECTA: 'La ubicación es correcta',
   AUSENCIA_HISTORIA: 'Ya no está',
   // Fotos de la comunidad ("Lo vi" y "No está" con foto)
   COL_NOTA_MAX: 60,
@@ -669,6 +669,7 @@ window.CONFIG = {
   GALERIA_VITRINA: 'Ver toda su vitrina',
   // 2.0.10 · visor de fotos de una colección
   GRUPO_MIEMBROS: 'Miembros · {n}',
+  PORTADA_ELEGIR: 'Elegir portada', PORTADA_TEXTO: 'Toca la foto que quieres de portada para {c}.', PORTADA_RECIENTE: 'Usar la más reciente', PORTADA_ES: 'Portada', PORTADA_PUESTA: 'Ahora es la portada de {c}', PORTADA_QUITADA: 'La portada de {c} vuelve a ser la foto más reciente',
   MONTON_ABRIR: '{n} hallazgos en este punto: toca para verlos', MONTON_CERRAR: 'Cerrar el círculo', MONTON_PX: 20,
   // 2.0.10 · lupa de exploración en el mapa
   LUPA_LENTE: 'Lupa: arrástrala sobre los pines', LUPA_N: 'En esta zona · {n} hallazgos', LUPA_UNO: 'En esta zona · 1 hallazgo',
@@ -764,6 +765,7 @@ window.CONFIG = {
       pasos: ['La pestaña de tarjetas muestra todo lo que has registrado, por categoría.', 'El lápiz abre tus categorías: edítalas, bórralas o crea nuevas.',
               'Cada categoría lleva un ícono: elige uno de las tres pestañas, búscalo por nombre o usa un emoji.',
               'Tu primera foto se guarda en "Mis hallazgos". Cámbiale el nombre, el ícono y el color cuando sepas qué quieres coleccionar.',
+              'Para elegir la portada, abre la colección y toca el botón de portada, junto al de descargar; luego toca la foto que quieras. En los grupos la elige quien administra. Si nadie elige, la portada es la foto más reciente.',
               'Al editar un hallazgo puedes pasarlo a otra colección, a un grupo de colección o sacarlo de un grupo. Dentro de un grupo, "Pasar mis hallazgos a una colección" mueve todos los tuyos de una vez.'] },
     { icono: 'hand-finger', titulo: '¿Qué significa cada ícono?',
       texto: 'Mantén presionado cualquier botón y aparece su nombre.' },
@@ -788,8 +790,8 @@ window.CONFIG = {
     { icono: 'navigation', titulo: 'Volver a encontrarlo en la calle',
       pasos: ['Abre su ficha y toca la flecha: el mapa de la app muestra el hallazgo, tu ubicación, la distancia y la dirección (por ejemplo, "120 m al noreste"). Nada sale de la app.',
               'En el mapa, el botón de caminar muestra lo que hay cerca de ti, ordenado por distancia.'] },
-    { icono: 'zoom-in-area', titulo: 'Explorar con la lupa',
-      texto: 'La lupa que flota en medio del mapa sirve para curiosear. Tócala y arrástrala sobre los pines: dentro se ve el mapa más de cerca y abajo aparecen las fotos de los hallazgos de esa zona. Toca una foto para verla en grande. Usa lo que el mapa ya cargó, así que no gasta datos de más. Ciérrala con la ✕.' },
+    { icono: 'eye', titulo: 'Explorar la zona',
+      texto: 'El ojo que flota en medio del mapa sirve para curiosear. Tócalo y arrastra la lupa sobre los pines: dentro se ve el mapa más de cerca y abajo aparecen las fotos de los hallazgos de esa zona. Toca una foto para verla en grande. Si te estorba, arrástralo a la orilla, arriba de los botones de la derecha, o tócalo dos veces seguidas: ahí se queda quieto y la app lo recuerda. Para regresarlo, arrástralo de nuevo al mapa o tócalo dos veces.' },
     { icono: 'search', titulo: 'Buscar personas, colecciones, grupos y hallazgos',
       texto: 'Toca la lupa de arriba del mapa o la de tu perfil. Elige la pestaña Personas, Colecciones, Grupos o Hallazgos y escribe un nombre. En Hallazgos también puedes buscar por colonia; al tocar uno, el mapa vuela hasta su pin. Con 1 o 2 letras se busca el nombre exacto; con 3 o más, los parecidos. En Colecciones aparecen las colecciones públicas de cualquier persona y puedes seguirlas. En Grupos aparecen los grupos públicos de colección: toca "Pedir unirme" y la creadora (o sus coadministradoras) te acepta. Los grupos privados y los de encuentro no aparecen.' },
     { icono: 'brand-whatsapp', titulo: 'Compartir',
@@ -1048,6 +1050,6 @@ window.CONFIG = {
     principal: 'Hacer punto principal', borrar_lo_mio: 'Borrar lo mío', votar_borrado: 'Proponer borrar el grupo', quitar_voto: 'Retirar mi voto',
     eliminar_inactivo: 'Eliminar por inactividad', refrescar: 'Actualizar', ver_en_mapa: 'Ver en el mapa', miembro: 'Opciones de esta persona',
     coadmin: 'Coadministradora', duena: 'Creó el grupo', dejar_compartir: 'Dejar de compartir', subir_ahora: 'Subir ahora',
-    ver_todo: 'Ver a todo el grupo', encuadrar: 'Encuadrar la foto', galeria_cat: 'Ver esta colección', anuncios: 'Anuncios a la comunidad', ausencia: 'No está', ausencia_ayuda: 'Ya no está en el lugar (solo estando ahí)', capa_encuentro: 'Ver el grupo en el mapa', salir_grupo_mapa: 'Salir del grupo en el mapa', col_mosaico: 'Ver todas las colecciones', aviso_rapido: 'Avisar a mi grupo', gps_estado: 'Precisión del GPS', lupa: 'Explorar con la lupa', lupa_cerrar: 'Cerrar la lupa'
+    ver_todo: 'Ver a todo el grupo', encuadrar: 'Encuadrar la foto', galeria_cat: 'Ver esta colección', anuncios: 'Anuncios a la comunidad', ausencia: 'No está', ausencia_ayuda: 'Ya no está en el lugar (solo estando ahí)', capa_encuentro: 'Ver el grupo en el mapa', salir_grupo_mapa: 'Salir del grupo en el mapa', col_mosaico: 'Ver todas las colecciones', aviso_rapido: 'Avisar a mi grupo', gps_estado: 'Precisión del GPS', lupa: 'Explorar la zona', lupa_cerrar: 'Cerrar la lupa'
   }
 };
